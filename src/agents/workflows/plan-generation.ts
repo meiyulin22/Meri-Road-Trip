@@ -18,6 +18,7 @@ import { bigAreaStops } from "@/domain/plan/stays";
 import type { PlanSearchCall } from "@/platform/search/plan-search";
 import { draftCityDays } from "@/agents/planner/plan-days";
 import { planRoute, type PlanModelDependencies, type PlanUsage, type ReadyScope } from "@/agents/planner/plan-route";
+import { candidatesFor, shortlistSpots } from "@/agents/planner/spot-shortlist";
 import {
   cityConcurrency,
   type ResearchProgress,
@@ -519,11 +520,16 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
       const { plan } = inputData;
       let usage = inputData.usage;
       const days: PlanDay[] = [];
+      const cardsOfCity = (province: string, city: string) => inputData.cities.find((one) => one.province === province && one.city === city)?.spots ?? [];
+      // Jev's scores shorten each city's list for the Plan Agent (J2); the repair later still sees every candidate.
+      const shortlists = await shortlistSpots(state.handoff, plan.frames,
+        plan.route.cities.map(({ province, city }) => ({ province, city, cards: cardsOfCity(province, city) })),
+        maxStopsForPreferences(state.handoff.preferences, maxStopsPerDay), deps.planModel.jev?.spots);
       // City by city in route order, so each city's days reach the page as they are drafted.
       for (const routed of plan.route.cities) {
         const frames = plan.frames.filter((frame) => frame.province === routed.province && frame.city === routed.city);
-        const cards = inputData.cities.find(({ province, city }) => province === routed.province && city === routed.city)?.spots ?? [];
-        const result = await draftCityDays(state.handoff, scope.mode, frames, cards, deps.planModel,
+        const cards = cardsOfCity(routed.province, routed.city);
+        const result = await draftCityDays(state.handoff, scope.mode, frames, candidatesFor(shortlists, routed.province, routed.city, cards), deps.planModel,
           ({ attempt }) => emit({ type: "stage.activity", stage: "days",
             activity: { kind: "drafting", city: routed.city, days: frames.map(({ day }) => day), attempt } }));
         if (result.status === "unavailable") throw new Error(plannerUnavailable);

@@ -1139,7 +1139,21 @@ computed: the rate above the cheapest in the same currency and the metres beyond
 hotels) is kept with code's reason ("按你的住宿偏好挑的：4 星，每晚约 ¥480，离丽江古城约 200 米"); below
 it, an unknown hotel, or a failed request, Kimi's `stay_picks` runs as before. `planStays` returns
 and logs a `stays.decision` trace. `JEV_STEPS` (tickets, stays, spots, dishes; all when unset)
-turns Jev on step by step; spots and dishes are not built yet.
+turns Jev on step by step; dishes is not built yet.
+
+**Spot scores (J2, 2026-11-29).** Before the Plan Agent arranges the days, and only with
+preferences to score against, [spot-shortlist](planner/spot-shortlist.ts) asks Jev one `score` a
+candidate ("how well does it fit the traveller's preferences", five levels from 完全不符合 to
+非常符合; at most 32 questions a request, batches side by side) for every routed city with more
+candidates than its days can hold plus 2. Named spots are not asked and always kept.
+[spot-scores](../domain/plan/spot-scores.ts) keeps the best up to days × stops a day + 2, ties in
+the research order (already the catalog's preference and popularity order), and two indoor spots
+when a day of the city may be poor; the list keeps the candidates' own order. `draftCityDays` gets
+the shortlist; the repair after the second round still gets every candidate, so a closed spot is
+replaced from the full list. A failure, a missing answer or no preferences leaves every candidate,
+as before; scores only rank, so there is no confidence threshold. Logged as `spots.decision` (kept,
+dropped, time, Jev tokens). One live request 2026-11-29 for "最想看雪山": 玉龙雪山 3.76, 蓝月谷
+2.14, 拉市海 0.51, 木府 0.50, in 1.7 s.
 
 ### Evaluation (1.2014)
 

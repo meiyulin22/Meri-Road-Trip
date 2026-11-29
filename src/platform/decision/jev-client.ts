@@ -33,6 +33,12 @@ const answerSchema = z.discriminatedUnion("type", [
     confidence: z.number().min(0).max(1),
   }),
   z.object({ type: z.literal("noul"), noul: z.number().min(0).max(1) }),
+  z.object({
+    type: z.literal("score"),
+    score: z.number().min(0),
+    probabilities: z.record(z.string(), z.number().min(0).max(1)),
+    confidence: z.number().min(0).max(1),
+  }),
 ]);
 
 const responseSchema = z.object({
@@ -58,6 +64,7 @@ function matchesQuestions(answers: Record<string, DecisionAnswer>, questions: Re
   return Object.entries(questions).every(([id, question]) => {
     const answer = answers[id];
     if (!answer || answer.type !== question.type) return false;
+    if (answer.type === "score") return question.type === "score" && answer.score <= question.criteria.length - 1;
     return answer.type !== "choice" || (question.type === "choice" && Object.hasOwn(question.criteria, answer.choice));
   });
 }

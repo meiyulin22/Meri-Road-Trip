@@ -89,3 +89,11 @@ test("past the daily limit nothing is sent", async () => {
   assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "daily_limit" });
   assert.equal(sent.length, 1);
 });
+
+test("a score answer must stay within its question's levels", async () => {
+  const scoreQuestions: Record<string, DecisionQuestion> = { fit: { type: "score", instructions: "多符合？", criteria: ["低", "中", "高"] } };
+  const scored = (score: number) => ({ model: "m", answers: { fit: { type: "score", score, probabilities: { "0": 0.1, "1": 0.2, "2": 0.7 }, legend: { "0": "低" }, confidence: 0.7 } } });
+  const ok = await client(() => Response.json(scored(1.6))).jev.decide({}, scoreQuestions);
+  assert.equal(ok.ok && ok.answers.get("fit")?.type, "score");
+  assert.deepEqual(await client(() => Response.json(scored(2.5))).jev.decide({}, scoreQuestions), { ok: false, reason: "invalid_response" });
+});

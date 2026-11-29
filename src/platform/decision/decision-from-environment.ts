@@ -12,6 +12,9 @@ export type TicketDecider = { readonly client: TypedDecision; readonly threshold
 /** What picks a hotel a stay when Jev is on (J1). */
 export type StayDecider = { readonly client: TypedDecision; readonly minPickConfidence: number };
 
+/** What scores the candidates before the days are arranged (J2); scores only rank, so there is no threshold. */
+export type SpotDecider = { readonly client: TypedDecision };
+
 /**
  * Hotels spread the probability over more candidates than tickets do, so their starting threshold
  * is lower; the evaluation sets both (2026-11-29).
@@ -82,6 +85,12 @@ export function jevClientFrom(env: Environment = process.env): TypedDecision | n
 export function ticketDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): TicketDecider | null {
   if (!client || !jevStepsFrom(env).has("tickets")) return null;
   return { client, thresholds: ticketThresholdsFrom(env) };
+}
+
+/** The spot scores' decider, or null when Jev is off or JEV_STEPS leaves spots out. */
+export function spotDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): SpotDecider | null {
+  if (!client || !jevStepsFrom(env).has("spots")) return null;
+  return { client };
 }
 
 /** The hotel pick's decider (JEV_STAY_MIN_CONFIDENCE, default 0.5), or null when Jev is off for stays. */

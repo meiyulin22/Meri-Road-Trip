@@ -23,7 +23,9 @@ import { createOpenMeteoForecast } from "@/platform/weather/open-meteo";
 import { createKimiSearchProFromEnvironment, type KimiSearchPro } from "@/platform/search/kimi-search-pro";
 import { createRollingGoHotels, hotelEnabled, rollinggoTools, sharedHotelBudget, type RollingGoHotels } from "@/platform/hotel/rollinggo";
 import type { WeatherForecast } from "@/platform/weather/weather-forecast";
-import { jevClientFrom, type StayDecider, stayDeciderFrom, type TicketDecider, ticketDeciderFrom } from "@/platform/decision/decision-from-environment";
+import {
+  jevClientFrom, type SpotDecider, spotDeciderFrom, type StayDecider, stayDeciderFrom, type TicketDecider, ticketDeciderFrom,
+} from "@/platform/decision/decision-from-environment";
 import { createVariflightHubs, createVariflightSearch, flightEnabled, type FlightSearch, sharedFlightBudget, variflightTools, variflightTrainTools } from "@/platform/flight/variflight";
 
 import { rankCityPreferencesFromEnvironment, readCityCatalogFromEnvironment } from "@/platform/catalog/catalog-source";
@@ -47,11 +49,11 @@ let variflightRail: ReturnType<typeof createVariflightRail> | null = null;
 let flights: ReturnType<typeof createVariflightSearch> | null = null;
 let flightHubs: ReturnType<typeof createVariflightHubs> | null = null;
 /** Read once per server process, like the other providers: a change in .env.local takes effect on restart. */
-let deciders: { tickets: TicketDecider | null; stays: StayDecider | null } | null = null;
+let deciders: { tickets: TicketDecider | null; stays: StayDecider | null; spots: SpotDecider | null } | null = null;
 function jevDeciders() {
   if (!deciders) {
     const client = jevClientFrom();
-    deciders = { tickets: ticketDeciderFrom(process.env, client), stays: stayDeciderFrom(process.env, client) };
+    deciders = { tickets: ticketDeciderFrom(process.env, client), stays: stayDeciderFrom(process.env, client), spots: spotDeciderFrom(process.env, client) };
   }
   return deciders;
 }
@@ -80,7 +82,8 @@ export function planGenerationDependencies(
     planModel: {
       model: createMoonshotChatModelFromEnvironment, decidingModel: createDecidingModelFromEnvironment,
       // Jev picks the hotel a stay only with DECISION_PROVIDER on and stays in JEV_STEPS; Kimi otherwise and as its fallback (J1).
-      ...(jev.stays ? { jev: { stays: jev.stays } } : {}),
+      // …and scores the candidates before the days are arranged, with spots in JEV_STEPS (J2).
+      ...(jev.stays || jev.spots ? { jev: { ...(jev.stays ? { stays: jev.stays } : {}), ...(jev.spots ? { spots: jev.spots } : {}) } } : {}),
     },
     verifySpots: (cards, options, onProgress) => verifySpots(cards, options, {
       search: (query, signal) => (planSearch ??= createPlanSearchFromEnvironment()).search(query, signal),

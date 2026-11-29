@@ -21,7 +21,7 @@ import { cityForecast, forecastSummary, type GeoPoint, outdoorRating } from "@/d
 import { createDecidingModelFromEnvironment, createMoonshotChatModelFromEnvironment, modelDeadlineMs } from "@/platform/llm/moonshot-chat-model";
 import { logger } from "@/platform/observability/logger";
 import { serializeError } from "@/platform/observability/serialize-error";
-import type { StayDecider } from "@/platform/decision/decision-from-environment";
+import type { SpotDecider, StayDecider } from "@/platform/decision/decision-from-environment";
 
 const maxAttempts = 2;
 // Both attempts share it. Measured 2026-11-15: an answer carrying a question can take Kimi over 30 s.
@@ -121,7 +121,7 @@ export type PlanModelDependencies = {
   /** For the steps that decide (route, days): more reasoning on K3; the ordinary model when absent. */
   readonly decidingModel?: () => ReturnType<typeof createMoonshotChatModelFromEnvironment>;
   /** Jev for the steps JEV_STEPS turns on (2026-11-29); Kimi decides a step without one, and as its fallback. */
-  readonly jev?: { readonly stays?: StayDecider };
+  readonly jev?: { readonly stays?: StayDecider; readonly spots?: SpotDecider };
 };
 
 const defaultDependencies: PlanModelDependencies = {

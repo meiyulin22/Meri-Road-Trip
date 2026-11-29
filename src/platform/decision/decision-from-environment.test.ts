@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { defaultTicketThresholds } from "@/domain/plan/ticket-decision";
 
-import { defaultStayMinConfidence, jevStepsFrom, stayDeciderFrom, ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
+import { defaultStayMinConfidence, jevStepsFrom, spotDeciderFrom, stayDeciderFrom, ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
 
 test("Kimi decides unless DECISION_PROVIDER names Jev and its key is set", () => {
   assert.equal(ticketDeciderFrom({}), null);
@@ -41,4 +41,10 @@ test("JEV_STEPS turns Jev on step by step; unset means every step", () => {
   assert.equal(stayDeciderFrom({ ...on, JEV_STAY_MIN_CONFIDENCE: "0.6" })?.minPickConfidence, 0.6);
   // Kimi everywhere when Jev is off, whatever JEV_STEPS says.
   assert.equal(stayDeciderFrom({ JEV_STEPS: "stays" }), null);
+});
+
+test("spot scores follow JEV_STEPS too", () => {
+  const on = { DECISION_PROVIDER: "bocha-jev", BOCHA_API_KEY: "k" };
+  assert.equal(spotDeciderFrom(on)?.client.provider, "bocha-jev");
+  assert.equal(spotDeciderFrom({ ...on, JEV_STEPS: "tickets,stays" }), null);
 });

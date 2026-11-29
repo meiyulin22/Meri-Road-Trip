@@ -19,7 +19,14 @@ export type NoulQuestion = {
   readonly instructions: string;
 };
 
-export type DecisionQuestion = ChoiceQuestion | NoulQuestion;
+/** Rate one thing on ordered levels, lowest first (at most 10). */
+export type ScoreQuestion = {
+  readonly type: "score";
+  readonly instructions: string;
+  readonly criteria: readonly string[];
+};
+
+export type DecisionQuestion = ChoiceQuestion | NoulQuestion | ScoreQuestion;
 
 export type ChoiceAnswer = {
   readonly type: "choice";
@@ -35,7 +42,15 @@ export type NoulAnswer = {
   readonly noul: number;
 };
 
-export type DecisionAnswer = ChoiceAnswer | NoulAnswer;
+export type ScoreAnswer = {
+  readonly type: "score";
+  /** The probability-weighted level, from 0 (the first level) to levels − 1; may be a fraction. */
+  readonly score: number;
+  readonly probabilities: Readonly<Record<string, number>>;
+  readonly confidence: number;
+};
+
+export type DecisionAnswer = ChoiceAnswer | NoulAnswer | ScoreAnswer;
 
 export type DecisionFailure =
   | "daily_limit"
