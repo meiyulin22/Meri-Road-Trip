@@ -130,3 +130,27 @@ test("missing and unauthorized journeys both return 404 before loading messages"
     assert.equal(response.headers.get("Cache-Control"), "no-store");
   }
 });
+
+test("a sentence the traveller added in the Workspace is not extracted again, nor one it already covers (U1)", async () => {
+  const replaced: TripPreference[] = [];
+  const workspaceAdded: TripPreference = {
+    id: "ws-id", tripId: "trip-id", label: "不吃辣", kind: "diet", pace: null, quote: "不吃辣", source: "workspace",
+    messageId: null, status: "active", createdAt: "2026-11-10T11:30:00.000Z",
+  };
+  const response = await handlePlanningHandoffPost("trip-id", "owner-id", context, {
+    loadJourney: async () => ({ tripState }),
+    listMessages: async () => [message],
+    // Said in the chat too, in longer words; and something new.
+    extractPreferences: async () => ({ preferenceStatus: "ready", preferences: [
+      { ...extracted, quote: "我们不吃辣", label: "不吃辣", kind: "diet" },
+      extracted,
+    ] }),
+    listPreferences: async () => [workspaceAdded],
+    replaceConversationPreferences: async (_id, preferences) => { replaced.push(...preferences); },
+    newId: () => "new-id",
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(replaced.map(({ quote }) => quote), ["少走台阶"]);
+  const body = await response.json() as { handoff: { preferences: { quote: string; source: string }[] } };
+  assert.deepEqual(body.handoff.preferences.map(({ quote, source }) => [quote, source]), [["少走台阶", "conversation"], ["不吃辣", "workspace"]]);
+});

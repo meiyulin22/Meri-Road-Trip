@@ -178,7 +178,7 @@ Trip 不再保存 name、origin、destination 或日期列，避免与 TripState
 | `kind` | `kind` | `trip_preference_kind` enum | 非空 | `pace`/`walking`/`companions`/`budget`/`diet`/`interests`/`avoid`/`other`；不显示，代码据此定规则（体力、同行人 → 每天最多 3 个景点） |
 | `pace` | `pace` | `trip_preference_pace` enum | 可空；CHECK：只有 `kind = 'pace'` 时可以有值 | 1.2017：节奏偏好的方向，不显示。`packed`（想多看、能接受紧凑）或 `relaxed`（想轻松、少安排）；方向不明（「早上别太早」）和其他类型为空。提取偏好、计划页手写和回答提问时由模型判断一次；代码据此定规则（packed 且每城都排得下 → 不问是否放弃城市；relaxed → 每天最多 3 个景点）。之前的行都为空 |
 | `quote` | `quote` | text | 非空 | 用户原话，交给规划模型的是这一句；来自对话的由应用逐字核对，应用限 160 字 |
-| `source` | `source` | `trip_preference_source` enum | 非空 | `conversation`（交接时从对话提取）、`plan_page`（计划页添加）、`question`（生成中提问的回答，预留） |
+| `source` | `source` | `trip_preference_source` enum | 非空 | `conversation`（交接时从对话提取）、`plan_page`（计划页添加）、`question`（生成中提问的回答，预留）、`workspace`（U1，2026-11-29，迁移 0016：Workspace 添加）；交接只替换 `conversation` 的，其余保留，已被手动添加的句子（相同，或同类且一句包含另一句）不再从对话里重复抽出 |
 | `message_id` | `messageId` | uuid | 可空、外键→trip_messages.id，删除时置空 | 原话出处 |
 | `status` | `status` | `trip_preference_status` enum | 非空、默认 `active` | `active` 或 `removed`；用户删除只改状态，防止下次交接时被重新提取 |
 | `created_at` | `createdAt` | timestamptz | 非空 | 来自对话的为原消息时间，计划页添加的为添加时间；排序用 |
@@ -357,6 +357,7 @@ pending 标记只保存推荐范围，不保存要推荐什么：卡片请求从
 | [0013_trip_preference_pace.sql](../drizzle/0013_trip_preference_pace.sql) | 1.2017：新 enum `trip_preference_pace`（packed、relaxed），`trip_preferences` 加可空列 `pace` 和 CHECK 约束 `trip_preferences_pace_kind_check`；已有行为空，不需补数据 |
 | [0012_plan_run_suspended.sql](../drizzle/0012_plan_run_suspended.sql) | `plan_run_status` 加 `suspended`（在 `succeeded` 之前） |
 | [0015_catalog_embedding_1024.sql](../drizzle/0015_catalog_embedding_1024.sql) | RAG 第 3 步：`catalog_entries.embedding` 改成 `vector(1024)`（当时全为空，不丢数据），加 HNSW 索引 `catalog_entries_embedding_hnsw_idx`（`vector_cosine_ops`） |
+| [0016_trip_preference_workspace.sql](../drizzle/0016_trip_preference_workspace.sql) | 给 `trip_preference_source` 加 `workspace`（U1，2026-11-29） |
 | [0014_catalog_entries.sql](../drizzle/0014_catalog_entries.sql) | RAG 第 1 步：`CREATE EXTENSION IF NOT EXISTS pg_trgm` 和 `vector`（手动加在 drizzle-kit 生成的语句前面，新库也能直接迁移；需要能建扩展的用户），创建 catalog_entries、两个 CHECK、(prefecture, kind) 索引和 name / aliases_text 的 GIN 三元组索引 |
 
 `_journal.json` 记录仓库迁移顺序；历史 snapshots 只覆盖已有快照，不应拿最后一份历史 snapshot 当完整当前 schema。执行状态需针对实际环境另行确认，本文件不授权清库或执行 DROP。

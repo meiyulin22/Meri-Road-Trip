@@ -25,9 +25,23 @@ type HandoffDependencies = {
 
 /**
  * A new extraction replaces the conversation's earlier one, except for preferences the
- * traveller removed: those stay removed. Ones added on the plan page are kept. When the
+ * traveller removed: those stay removed. Ones added on the plan page or in the Workspace are
+ * kept, and a sentence the traveller already added there is not extracted twice (U1). When the
  * extraction is unavailable, the saved preferences stand.
  */
+const compact = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "");
+
+/**
+ * Whether a sentence the traveller added already says what the conversation said: the same words,
+ * or the same kind with one inside the other (the chip 「不吃辣」 and 「我们不吃辣」).
+ */
+function coveredBy(added: Pick<TripPreference, "quote" | "kind">, extracted: Pick<TripPreference, "quote" | "kind">): boolean {
+  if (samePreferenceQuote(added.quote, extracted.quote)) return true;
+  if (added.kind !== extracted.kind) return false;
+  const [one, other] = [compact(added.quote), compact(extracted.quote)];
+  return one.length > 0 && other.length > 0 && (one.includes(other) || other.includes(one));
+}
+
 async function savePreferences(
   tripId: string,
   extraction: Awaited<ReturnType<HandoffDependencies["extractPreferences"]>>,
@@ -38,8 +52,10 @@ async function savePreferences(
   if (extraction.preferenceStatus === "unavailable") return active;
 
   const removed = saved.filter(({ status }) => status === "removed");
+  const added = active.filter(({ source }) => source !== "conversation");
   const fresh: TripPreference[] = extraction.preferences
     .filter(({ quote }) => !removed.some((gone) => samePreferenceQuote(gone.quote, quote)))
+    .filter(({ quote, kind }) => !added.some((one) => coveredBy(one, { quote, kind })))
     .map(({ messageId, quote, label, kind, pace, createdAt }) => ({
       id: dependencies.newId(), tripId, label, kind, pace, quote, source: "conversation", messageId, status: "active", createdAt,
     }));

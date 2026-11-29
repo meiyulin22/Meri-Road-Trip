@@ -31,6 +31,9 @@ const copy = {
   },
 } as const;
 
+/** Added on the plan page or in the Workspace (U1), rather than taken from the conversation. */
+const addedByHand = ({ source }: PlanPreference) => source === "plan_page" || source === "workspace";
+
 /**
  * What Meri remembers for this trip. Each preference shows a short label; hovering shows
  * the traveller's own words, which are what the planner reads. Preferences are saved
@@ -100,8 +103,8 @@ export function PlanMemories({ tripId, handoff, refreshKey = 0 }: {
       ) : (
         <ul className={memoryStyles.chips}>
           {preferences.map((preference) => (
-            <li key={preference.id} data-added={preference.source === "plan_page"}
-              title={preference.source === "plan_page" ? words.plan.addedByYou : words.plan.youSaid(preference.quote)}>
+            <li key={preference.id} data-added={addedByHand(preference)}
+              title={addedByHand(preference) ? words.plan.addedByYou : words.plan.youSaid(preference.quote)}>
               {preference.label}
               <button type="button" aria-label={words.plan.forget(preference.label)} onClick={() => void remove(preference.id)}>
                 <X aria-hidden="true" size={12} />

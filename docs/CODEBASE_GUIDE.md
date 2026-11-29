@@ -664,10 +664,10 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/capabilities/planning/plan-dates.test.ts](../src/capabilities/planning/plan-dates.test.ts) | 测试 | 已知天数只填出发、天数未知填两头、只能填一次、各种日期错误、没运行、非本人、HTTP 状态。 |
 | [src/capabilities/planning/extract-plan-preferences.ts](../src/capabilities/planning/extract-plan-preferences.ts) | 应用层 | 读整段对话（30 条、12,000 字符，保留第一条）提取偏好，每条带原话、短标签和类型，以消息 ID 核对原话；另给计划页写的一句话生成标签和类型；`labelAnswer`（1.2018）给问题卡里自写的答案生成标签、类型、节奏方向和要放弃的城市，城市必须是行程里的才保留。 |
 | [src/capabilities/planning/extract-plan-preferences.test.ts](../src/capabilities/planning/extract-plan-preferences.test.ts) | 测试 | 验证原话来源、标签和类型、30 条与第一条的截取、标签降级和不可用降级。 |
-| [src/capabilities/planning/trip-preferences-handler.ts](../src/capabilities/planning/trip-preferences-handler.ts) | 应用层 | 偏好接口：归属检查后列出有效偏好、添加（查重、上限、常用选项或模型标签）、删除（改为 removed）。 |
+| [src/capabilities/planning/trip-preferences-handler.ts](../src/capabilities/planning/trip-preferences-handler.ts) | 应用层 | 偏好接口：归属检查后列出有效偏好、添加（查重、上限、常用选项或模型标签）、删除（改为 removed）。U1：POST 可带 `source`（`plan_page` 默认或 `workspace`）。 |
 | [src/capabilities/planning/trip-preferences-route.test.ts](../src/capabilities/planning/trip-preferences-route.test.ts) | 测试 | 经客户端模型验证列出、添加、去重、删除、归属和输入校验，以及每天上限。 |
 | [src/capabilities/planning/trip-preference-repository-instance.ts](../src/capabilities/planning/trip-preference-repository-instance.ts) | 装配 | 偏好 repository 的生产实例。 |
-| [src/capabilities/planning/planning-handoff-handler.ts](../src/capabilities/planning/planning-handoff-handler.ts) | 应用层 | 组织归属检查后的状态读取、准备度和偏好提取，保存偏好（替换上次的对话提取、跳过用户删除过的），返回禁止缓存的交接结果。 |
+| [src/capabilities/planning/planning-handoff-handler.ts](../src/capabilities/planning/planning-handoff-handler.ts) | 应用层 | 组织归属检查后的状态读取、准备度和偏好提取，保存偏好（替换上次的对话提取、跳过用户删除过的），返回禁止缓存的交接结果。U1：手动添加的偏好（计划页或 Workspace）已说过的，不再从对话里重复抽出（相同，或同类且一句包含另一句）。 |
 | [src/capabilities/planning/planning-handoff-route.test.ts](../src/capabilities/planning/planning-handoff-route.test.ts) | 测试 | 验证归属、准备度、偏好保存与替换、删除过的不回来、提取不可用时保留已存的、快照传递和客户端响应解析。 |
 | [src/capabilities/planning/getting-there.ts](../src/capabilities/planning/getting-there.ts) | 应用层 | 1.2107：计划生成后补填一次出发地：请求校验（必须是带天地图坐标、在中国范围内的地点，交通选择四选一）；只对最新的成功运行和它的版本、出发地还空着、行程其他部分没改过时进行；依次写 TripState（出发地，交通方式没填时一并写）、更新版本的 TripState 和计划（只重算启程和回程，转场保留）、把运行的交接换成新的；重发同样的请求能补完中途失败；HTTP 映射（400/404/409/500）。不调用模型。；1.2115：出发地有、交通方式空着时可以只补交通方式（不能回 Workspace），保留已有的开车估算、只跑交通 Agent；每项只能填一次，已有的锁定；计划没有出发地时只补交通方式会被拒（`origin_required`） |
 | [src/capabilities/planning/plan-weather-refresh.ts](../src/capabilities/planning/plan-weather-refresh.ts) | 应用层 | 2026-11-22：「重新查天气」：按城市重新查最新一版计划里景点的天气（只用已记住的城市中心，不新查天地图），有预报才重新配穿搭并写回同一版；路线和每天不变；没有日期、旅程变了、没计划或还是查不到时不写。 |
@@ -936,6 +936,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [drizzle/meta/0012_snapshot.json](../drizzle/meta/0012_snapshot.json) | 数据库演进/工具元数据 | 第 12 次迁移生成的完整 schema 快照，用于 Drizzle 差异计算，不是当前在线数据库状态。 |
 | [drizzle/0015_catalog_embedding_1024.sql](../drizzle/0015_catalog_embedding_1024.sql) | 迁移 | RAG 第 3 步：embedding 改成 vector(1024)，加 HNSW 余弦索引。 |
 | [drizzle/meta/0015_snapshot.json](../drizzle/meta/0015_snapshot.json) | 数据库演进/工具元数据 | 第 15 次迁移生成的完整 schema 快照。 |
+| [drizzle/0016_trip_preference_workspace.sql](../drizzle/0016_trip_preference_workspace.sql) | 迁移 | U1：偏好来源枚举加 `workspace`（Workspace 里添加的偏好）。 |
+| [drizzle/meta/0016_snapshot.json](../drizzle/meta/0016_snapshot.json) | 数据库演进/工具元数据 | 第 16 次迁移生成的完整 schema 快照。 |
 | [drizzle/meta/0014_snapshot.json](../drizzle/meta/0014_snapshot.json) | 数据库演进/工具元数据 | 第 14 次迁移生成的完整 schema 快照（含 catalog_entries）。 |
 | [drizzle/meta/_journal.json](../drizzle/meta/_journal.json) | 数据库演进/工具元数据 | Drizzle 迁移顺序记录，包含 0000–0009；不等于某环境已全部执行。 |
 

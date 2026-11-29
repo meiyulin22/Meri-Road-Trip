@@ -9,7 +9,7 @@ export const preferenceKinds = ["pace", "walking", "companions", "budget", "diet
 export type PreferenceKind = (typeof preferenceKinds)[number];
 
 /** Where a preference came from: the Workspace conversation, the plan page, or an answer to Meri's question. */
-export const preferenceSources = ["conversation", "plan_page", "question"] as const;
+export const preferenceSources = ["conversation", "plan_page", "question", "workspace"] as const;
 export type PreferenceSource = (typeof preferenceSources)[number];
 
 export const preferenceStatuses = ["active", "removed"] as const;

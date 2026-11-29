@@ -1,0 +1,1 @@
+ALTER TYPE "public"."trip_preference_source" ADD VALUE 'workspace';

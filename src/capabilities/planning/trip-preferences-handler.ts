@@ -28,10 +28,14 @@ type PreferenceDependencies = {
   readonly newId: () => string;
 };
 
-/** A common choice on the plan page already knows its kind; a sentence the traveller wrote is labelled by the model. */
+/**
+ * A common choice already knows its kind; a sentence the traveller wrote is labelled by the model.
+ * `source` says where it was added: the plan page (the default, as before) or the Workspace (U1).
+ */
 const addSchema = z.strictObject({
   text: z.string().trim().min(1).max(maxPreferenceQuoteLength),
   kind: z.enum(preferenceKinds).optional(),
+  source: z.enum(["plan_page", "workspace"]).optional(),
 });
 
 function noStore(body: unknown, status = 200): Response {
@@ -69,8 +73,8 @@ export function handlePreferencesGet(tripId: string, ownerGuestId: string | null
 }
 
 /**
- * Adds a preference written or picked on the plan page. It never re-plans: the drafted
- * days stay as they are until the traveller next changes the plan.
+ * Adds a preference written or picked on the plan page or in the Workspace. It never re-plans: the
+ * drafted days stay as they are until the traveller next changes the plan.
  */
 export function handlePreferencesPost(
   tripId: string,
@@ -81,7 +85,7 @@ export function handlePreferencesPost(
   return owned(tripId, ownerGuestId, dependencies, async () => {
     const parsed = addSchema.safeParse(body);
     if (!parsed.success) return failure(400, "invalid_preference", "A preference needs a short sentence.");
-    const { text, kind } = parsed.data;
+    const { text, kind, source = "plan_page" } = parsed.data;
 
     const active = (await dependencies.listPreferences(tripId)).filter(({ status }) => status === "active");
     const same = active.find(({ quote }) => samePreferenceQuote(quote, text));
@@ -92,7 +96,7 @@ export function handlePreferencesPost(
     const labelled = kind ? { label: text, kind, pace: null } : await dependencies.labelPreference(text, randomUUID());
     const preference: TripPreference = {
       id: dependencies.newId(), tripId, label: labelled.label, kind: labelled.kind, pace: labelled.pace, quote: text,
-      source: "plan_page", messageId: null, status: "active", createdAt: dependencies.now().toISOString(),
+      source, messageId: null, status: "active", createdAt: dependencies.now().toISOString(),
     };
     await dependencies.create(preference);
     return noStore({ preference: toPlanPreference(preference) }, 201);

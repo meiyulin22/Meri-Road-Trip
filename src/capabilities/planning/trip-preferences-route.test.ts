@@ -93,3 +93,20 @@ test("a walking limit, companions or a relaxed pace make every day lighter", () 
   assert.equal(maxStopsForPreferences([{ kind: "interests" }], 4), 4);
   assert.equal(kindOfSuggestion("自己写的一句", ["带小孩"]), undefined);
 });
+
+test("a preference added in the Workspace keeps that source; without one it is the plan page's (U1)", async () => {
+  const created: { source: string }[] = [];
+  const deps = {
+    loadJourney: async () => ({}),
+    listPreferences: async () => [],
+    create: async (preference: { source: string }) => { created.push(preference); },
+    remove: async () => true,
+    labelPreference: async () => ({ label: "x", kind: "other" as const, pace: null }),
+    now: () => new Date("2026-11-29T08:00:00.000Z"),
+    newId: () => "id",
+  } as unknown as Parameters<typeof handlePreferencesPost>[3];
+  assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "不吃辣", kind: "diet", source: "workspace" }, deps)).status, 201);
+  assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "带老人", kind: "companions" }, deps)).status, 201);
+  assert.deepEqual(created.map(({ source }) => source), ["workspace", "plan_page"]);
+  assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "x", source: "question" }, deps)).status, 400);
+});
