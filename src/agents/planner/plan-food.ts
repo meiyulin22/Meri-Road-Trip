@@ -11,6 +11,9 @@ import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import type { SpotCard } from "@/domain/plan/spot-card";
 import { nearOf } from "@/domain/plan/stays";
 import type { DiscoverySearchResult } from "@/platform/search/discovery-search";
+import type { DecisionTrace } from "@/domain/decision/typed-decision";
+import { dishConflictRequest, readDishConflicts } from "@/domain/plan/dish-filter";
+import type { DishDecider } from "@/platform/decision/decision-from-environment";
 import { logger } from "@/platform/observability/logger";
 import { serializeError } from "@/platform/observability/serialize-error";
 
@@ -39,12 +42,35 @@ async function readCatalog(run: Run, handoff: PlanHandoff, deps: FoodDependencie
 }
 
 /** The city's dishes from the catalog, most-mentioned first, when it has enough; otherwise none and the dish search runs. */
-function catalogDishes(catalog: CityCatalog | null): Dish[] {
+function catalogDishes(catalog: CityCatalog | null, leftOut: ReadonlySet<string> = new Set()): Dish[] {
   if (!catalog || catalog.dishes.length < minCatalogDishes) return [];
-  return [...catalog.dishes]
+  return catalog.dishes.filter(({ id }) => !leftOut.has(id))
     .sort((left, right) => right.sourceCount - left.sourceCount || left.name.localeCompare(right.name, "zh"))
     .slice(0, foodLimits.dishes)
     .map(({ name, summary, photo }) => ({ name, note: summary, evidence: null, ...(photo ? { photo } : {}) }));
+}
+
+/**
+ * Jev's clash check on a city's catalog dishes (J3): only with a diet or avoid preference and Jev on
+ * for dishes; one request; any failure or missing answer leaves every dish, and says why in the log.
+ */
+async function dishConflicts(
+  dishes: CityCatalog["dishes"],
+  handoff: PlanHandoff,
+  decider: DishDecider | undefined,
+  city: string,
+): Promise<ReadonlySet<string>> {
+  const request = dishConflictRequest(dishes, handoff.preferences);
+  if (!decider || request.asked.size === 0) return new Set();
+  const startedAt = performance.now();
+  const result = await decider.client.decide(request.state, request.questions);
+  const leftOut = result.ok ? readDishConflicts(request.asked, result.answers, decider.conflictMin) : null;
+  const decision: DecisionTrace = {
+    engine: leftOut ? decider.client.provider : "none", durationMs: Math.round(performance.now() - startedAt),
+    fallback: result.ok ? (leftOut ? null : "invalid_answer") : result.reason, lowestConfidence: null, jevInputTokens: result.ok ? result.inputTokens : 0,
+  };
+  logger.info({ event: "dishes.decision", ...decision, city, asked: request.asked.size, leftOut: leftOut?.size ?? 0 }, "Catalog dishes checked against the diet");
+  return leftOut ?? new Set();
 }
 
 /** Hears each city as its food is looked for, for the plan page's live line. */
@@ -85,7 +111,12 @@ async function cityFood(
   const signal = AbortSignal.timeout(modelDeadlineMs(cityDeadlineMs));
   const near = nearOf(run.days, cards, run.city, bigAreas);
   const catalog = await readCatalog(run, handoff, deps);
-  const fromCatalog = catalogDishes(catalog);
+  // The dishes that clash with the traveller's diet, left out before the top five (J3).
+  const leftOut = catalog && catalog.dishes.length >= minCatalogDishes
+    ? await dishConflicts(catalog.dishes, handoff, model.jev?.dishes, run.city)
+    : new Set<string>();
+  const fromCatalog = catalogDishes(catalog, leftOut);
+  const leftOutNote = fromCatalog.length > 0 && leftOut.size > 0 ? { dishesLeftOut: leftOut.size } : {};
   const guideRestaurants = catalog?.restaurants ?? [];
   // With the catalog's dishes the dish search is not needed; restaurants are still searched (RAG step 2).
   const queries = foodQueries(run.province, run.city, near.kind === "spot" ? near.name : "").slice(fromCatalog.length > 0 ? 1 : 0);
@@ -122,7 +153,7 @@ async function cityFood(
   }
   if (sources.length === 0 && guideRestaurants.length === 0) {
     const food: CityFood = fromCatalog.length > 0
-      ? { ...base, status: "found", dishes: fromCatalog, restaurants: [], mentioned: [] }
+      ? { ...base, status: "found", dishes: fromCatalog, restaurants: [], mentioned: [], ...leftOutNote }
       : { ...base, status: failed > 0 ? "unavailable" : "none" };
     return { usage, searches, lookups: 0, food };
   }
@@ -231,7 +262,7 @@ async function cityFood(
   return {
     usage, searches, lookups,
     food: dishes.length + shown.length + mentioned.length > 0
-      ? { ...base, status: "found", dishes, restaurants: shown, mentioned }
+      ? { ...base, status: "found", dishes, restaurants: shown, mentioned, ...leftOutNote }
       : { ...base, status: extractionFailed ? "unavailable" : "none" },
   };
 }

@@ -1139,7 +1139,7 @@ computed: the rate above the cheapest in the same currency and the metres beyond
 hotels) is kept with code's reason ("按你的住宿偏好挑的：4 星，每晚约 ¥480，离丽江古城约 200 米"); below
 it, an unknown hotel, or a failed request, Kimi's `stay_picks` runs as before. `planStays` returns
 and logs a `stays.decision` trace. `JEV_STEPS` (tickets, stays, spots, dishes; all when unset)
-turns Jev on step by step; dishes is not built yet.
+turns Jev on step by step.
 
 **Spot scores (J2, 2026-11-29).** Before the Plan Agent arranges the days, and only with
 preferences to score against, [spot-shortlist](planner/spot-shortlist.ts) asks Jev one `score` a
@@ -1154,6 +1154,17 @@ replaced from the full list. A failure, a missing answer or no preferences leave
 as before; scores only rank, so there is no confidence threshold. Logged as `spots.decision` (kept,
 dropped, time, Jev tokens). One live request 2026-11-29 for "最想看雪山": 玉龙雪山 3.76, 蓝月谷
 2.14, 拉市海 0.51, 木府 0.50, in 1.7 s.
+
+**Dishes and the diet (J3, 2026-11-29).** The catalog's dishes are ordered by how many guides name
+them and nothing else. With a `diet` or `avoid` preference, [dish-filter](../domain/plan/dish-filter.ts)
+asks Jev one `noul` a catalog dish of the city ("does it clash with the traveller's diet?", its name
+and Meri's note), in one request; a probability at or above `JEV_DISH_CONFLICT_MIN` (0.5: a diet
+can be an allergy or a faith, so a likely clash is enough) leaves the dish out before the top five
+are taken, and the food card says 「已按你的饮食偏好去掉了 N 道菜」. If every catalog dish clashes, the
+dish search runs as for a city without catalog dishes. A failure or a missing answer keeps every dish.
+Restaurants' signature dishes are not checked (Kimi already reads the diet when it extracts them).
+Logged as `dishes.decision`. One live request for 「我们不吃牛肉」: 牦牛肉 0.97 and 牦牛肉火锅 0.98 left
+out, 酥油茶 0.02, 糌粑 0.01, 青稞酒 0.02 kept, in 1.3 s.
 
 ### Evaluation (1.2014)
 

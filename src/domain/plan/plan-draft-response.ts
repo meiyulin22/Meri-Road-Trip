@@ -327,6 +327,7 @@ export const cityFoodSchema: z.ZodType<CityFood> = z.discriminatedUnion("status"
     ])),
     restaurants: z.array(restaurantSchema),
     mentioned: z.array(restaurantSchema),
+    dishesLeftOut: z.number().int().positive().optional(),
   }),
   z.strictObject({ ...cityFoodBase, status: z.literal("none") }),
   z.strictObject({ ...cityFoodBase, status: z.literal("unavailable") }),

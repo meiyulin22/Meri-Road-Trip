@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { DecisionQuestion, DecisionResult } from "@/domain/decision/typed-decision";
 import type { PlanDay } from "@/domain/plan/plan-draft";
 import { createMoonshotChatModel } from "@/platform/llm/moonshot-chat-model";
 
@@ -210,4 +211,54 @@ test("when the results name none of the guides' restaurants, one more search by 
   }, { model: answering(answer) }, { stopped: false });
   assert.equal(queries.length, 4);
   assert.equal(queries[3], "云南省 丽江市 无人提到的店 另一家");
+});
+
+/** A Jev that says each dish named in `clash` clashes (0.9) and the others do not (0.1). */
+function dishJev(answer: (questions: Readonly<Record<string, DecisionQuestion>>) => DecisionResult) {
+  const sent: Readonly<Record<string, DecisionQuestion>>[] = [];
+  return { sent, dishes: { client: { provider: "bocha-jev" as const, model: "test", decide: async (_state: unknown, questions: Readonly<Record<string, DecisionQuestion>>) => {
+    sent.push(questions);
+    return answer(questions);
+  } }, conflictMin: 0.5 } };
+}
+const clashing = (...names: string[]) => (questions: Readonly<Record<string, DecisionQuestion>>): DecisionResult => ({
+  ok: true, inputTokens: 400,
+  answers: new Map(Object.entries(questions).map(([id, question]) => [id, {
+    type: "noul" as const, noul: names.some((name) => question.instructions.includes(`菜：${name}`)) ? 0.9 : 0.1,
+  }])),
+});
+const fourDishes = [catalogDish("鸡豆凉粉", 1), catalogDish("丽江粑粑", 3), catalogDish("腊排骨", 2), catalogDish("牦牛肉", 4)];
+const withDiet = () => {
+  const trip = handoff(["丽江市"], fiveDays);
+  return { ...trip, preferences: [...trip.preferences, { ...trip.preferences[0], id: "p9", kind: "diet" as const, label: "不吃牛肉", quote: "我们不吃牛肉" }] };
+};
+const catalogOnly = (dishes: ReturnType<typeof catalogDish>[]) => ({
+  search: async (query: string) => results[Object.keys(results).find((key) => query.includes(key)) as keyof typeof results],
+  map: async () => ({ status: "success" as const, candidates: [] }),
+  catalog: async () => ({ spots: [], dishes }),
+});
+
+test("with a diet preference, Jev's clashing dishes are left out before the top five, and the card says how many (J3)", async () => {
+  const jev = dishJev(clashing("牦牛肉"));
+  const result = await planFood(withDiet(), days, cards, catalogOnly(fourDishes), { model: answering(answer), jev: { dishes: jev.dishes } }, { stopped: false });
+  assert.equal(jev.sent.length, 1);
+  assert.equal(Object.keys(jev.sent[0]).length, 4);
+  const [city] = result.food;
+  assert.equal(city.status, "found");
+  if (city.status !== "found") return;
+  assert.deepEqual(city.dishes.map(({ name }) => name), ["丽江粑粑", "腊排骨", "鸡豆凉粉"]);
+  assert.equal(city.dishesLeftOut, 1);
+});
+
+test("no diet preference, or Jev failing: every catalog dish stays and nothing is said", async () => {
+  const quiet = dishJev(clashing("牦牛肉"));
+  const plain = await planFood(handoff(["丽江市"], fiveDays), days, cards, catalogOnly(fourDishes), { model: answering(answer), jev: { dishes: quiet.dishes } }, { stopped: false });
+  assert.equal(quiet.sent.length, 0);
+  const failing = dishJev(() => ({ ok: false, reason: "timeout" }));
+  const failed = await planFood(withDiet(), days, cards, catalogOnly(fourDishes), { model: answering(answer), jev: { dishes: failing.dishes } }, { stopped: false });
+  for (const result of [plain, failed]) {
+    const [city] = result.food;
+    assert.equal(city.status === "found" && city.dishes.length, 4);
+    assert.equal(city.status === "found" && city.dishesLeftOut, undefined);
+  }
 });

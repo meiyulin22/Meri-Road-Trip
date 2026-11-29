@@ -1,4 +1,5 @@
 import { type JevStep, jevSteps, type TypedDecision } from "@/domain/decision/typed-decision";
+import { defaultDishConflictMin } from "@/domain/plan/dish-filter";
 import { defaultTicketThresholds, type TicketThresholds } from "@/domain/plan/ticket-decision";
 import { logger } from "@/platform/observability/logger";
 
@@ -14,6 +15,9 @@ export type StayDecider = { readonly client: TypedDecision; readonly minPickConf
 
 /** What scores the candidates before the days are arranged (J2); scores only rank, so there is no threshold. */
 export type SpotDecider = { readonly client: TypedDecision };
+
+/** What checks the catalog's dishes against the traveller's diet (J3): a clash this likely leaves a dish out. */
+export type DishDecider = { readonly client: TypedDecision; readonly conflictMin: number };
 
 /**
  * Hotels spread the probability over more candidates than tickets do, so their starting threshold
@@ -91,6 +95,12 @@ export function ticketDeciderFrom(env: Environment = process.env, client: TypedD
 export function spotDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): SpotDecider | null {
   if (!client || !jevStepsFrom(env).has("spots")) return null;
   return { client };
+}
+
+/** The dish check's decider (JEV_DISH_CONFLICT_MIN, default 0.5), or null when Jev is off for dishes. */
+export function dishDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): DishDecider | null {
+  if (!client || !jevStepsFrom(env).has("dishes")) return null;
+  return { client, conflictMin: probability(env, "JEV_DISH_CONFLICT_MIN", defaultDishConflictMin) };
 }
 
 /** The hotel pick's decider (JEV_STAY_MIN_CONFIDENCE, default 0.5), or null when Jev is off for stays. */

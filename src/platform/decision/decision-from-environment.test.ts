@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { defaultTicketThresholds } from "@/domain/plan/ticket-decision";
 
-import { defaultStayMinConfidence, jevStepsFrom, spotDeciderFrom, stayDeciderFrom, ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
+import { defaultStayMinConfidence, dishDeciderFrom, jevStepsFrom, spotDeciderFrom, stayDeciderFrom, ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
 
 test("Kimi decides unless DECISION_PROVIDER names Jev and its key is set", () => {
   assert.equal(ticketDeciderFrom({}), null);
@@ -47,4 +47,11 @@ test("spot scores follow JEV_STEPS too", () => {
   const on = { DECISION_PROVIDER: "bocha-jev", BOCHA_API_KEY: "k" };
   assert.equal(spotDeciderFrom(on)?.client.provider, "bocha-jev");
   assert.equal(spotDeciderFrom({ ...on, JEV_STEPS: "tickets,stays" }), null);
+});
+
+test("the dish check follows JEV_STEPS and has its own threshold", () => {
+  const on = { DECISION_PROVIDER: "bocha-jev", BOCHA_API_KEY: "k" };
+  assert.equal(dishDeciderFrom(on)?.conflictMin, 0.5);
+  assert.equal(dishDeciderFrom({ ...on, JEV_DISH_CONFLICT_MIN: "0.7" })?.conflictMin, 0.7);
+  assert.equal(dishDeciderFrom({ ...on, JEV_STEPS: "tickets" }), null);
 });

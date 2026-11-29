@@ -60,6 +60,8 @@ export type CityFood = {
     readonly restaurants: readonly Restaurant[];
     /** Named by two sites but not found on the map: shown with their sources. */
     readonly mentioned: readonly Restaurant[];
+    /** Catalog dishes left out for the traveller's diet (J3), said under the card; absent when none. */
+    readonly dishesLeftOut?: number;
   }
   | { readonly status: "none" }
   | { readonly status: "unavailable" }
