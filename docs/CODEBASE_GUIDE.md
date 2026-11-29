@@ -254,6 +254,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/app/photo-credits/photo-credits.module.css](../src/app/photo-credits/photo-credits.module.css) | 页面/框架入口 | 介绍页示例照片署名页的排版、可聚焦链接及窄屏单列样式。 |
 | [src/app/trips/[id]/error.tsx](../src/app/trips/%5Bid%5D/error.tsx) | 页面/框架入口 | Workspace 页面错误边界，按访客语言提供失败提示和重试入口。 |
 | [src/app/trips/[id]/plan/page.tsx](../src/app/trips/%5Bid%5D/plan/page.tsx) | 页面/框架入口 | 真实计划页，服务端先核对旅程归属，再挂载交接页面。；2026-11-21：把这趟旅程最近一次运行的交接快照传给页面，没有标签页快照时也能打开计划 |
+| [src/app/samples/[slug]/page.tsx](../src/app/samples/%5Bslug%5D/page.tsx) | 页面/框架入口 | C1 示范行程：不需要 cookie，按地址读最新计划版本和生成它的运行事件，在服务器上重放成进度视图，交给只读页面；不会开始运行。 |
 | [src/app/trips/[id]/plan/print/page.tsx](../src/app/trips/%5Bid%5D/plan/print/page.tsx) | 页面/框架入口 | PDF 打印页，核对旅程归属，从最新完整的计划版本渲染只读手册。 |
 | [src/app/api/trips/[id]/plan/dates/route.ts](../src/app/api/trips/%5Bid%5D/plan/dates/route.ts) | 接口入口 | 2026-11-21 `POST` 补填日期，按 MERI_TIMEZONE 算今天 |
 | [src/app/trips/[id]/page.tsx](../src/app/trips/%5Bid%5D/page.tsx) | 页面/框架入口 | Workspace 服务端加载入口，检查归属、读取状态/消息，区分 404 与缺失状态；最多等 1.5 秒带上已选地点照片；页面标题与缺失状态提示按访客语言。；2026-11-21：旅程有过 Generate plan 运行就跳到计划页（旅程锁） |
@@ -268,19 +269,19 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | --- | --- | --- |
 | [src/components/meri-shell/home-entrance.tsx](../src/components/meri-shell/home-entrance.tsx) | 表现层 | Motion 首页分区入场动画，支持减少动态效果偏好；不是背景水彩显露动画。 |
 | [src/components/meri-shell/meri-app-shell.module.css](../src/components/meri-shell/meri-app-shell.module.css) | 表现层 | 首页背景、品牌、输入区、角色、布局及响应式样式。 |
-| [src/components/meri-shell/meri-app-shell.tsx](../src/components/meri-shell/meri-app-shell.tsx) | 表现层 | 首页服务端外壳，读取最近旅程、它们的封面照片（最多等 1.5 秒）和访客语言，组合「认识 Meri」按钮（深蓝胶囊加发光小太阳，进入 /intro 的唯一入口）、Profile、语言切换、品牌、标题（英文像素字体，中文用系统字体的普通 h1）、输入和 HomeEntrance。 |
+| [src/components/meri-shell/meri-app-shell.tsx](../src/components/meri-shell/meri-app-shell.tsx) | 表现层 | 首页服务端外壳，读取最近旅程、它们的封面照片（最多等 1.5 秒）和访客语言，组合「认识 Meri」按钮（深蓝胶囊加发光小太阳，进入 /intro 的唯一入口）、Profile、语言切换、品牌、标题（英文像素字体，中文用系统字体的普通 h1）、输入和 HomeEntrance。；C1：读取示范行程（读不到时不显示，记日志），有自己的旅程或有示范时显示卡片区 |
 | [src/components/meri-shell/new-trip-composer-model.test.ts](../src/components/meri-shell/new-trip-composer-model.test.ts) | 测试（对应模块边界） | 验证空输入、提取/创建失败、保留输入、真实 Trip ID 导航及重试不重复创建。 |
 | [src/components/meri-shell/new-trip-composer-model.ts](../src/components/meri-shell/new-trip-composer-model.ts) | 表现层 | 首页 reducer 与请求模型：提取草稿、创建 Journey、处理 opening_failed 和导航。 |
 | [src/components/meri-shell/new-trip-composer.tsx](../src/components/meri-shell/new-trip-composer.tsx) | 表现层 | 首页客户端业务容器，组合 ChatComposer 展示组件，绑定阶段、错误、创建导航和 opening 重试操作。 |
 | [src/components/meri-shell/recent-journey-actions.tsx](../src/components/meri-shell/recent-journey-actions.tsx) | 表现层 | 首页单张卡片的操作菜单，触发删除并隔离卡片导航。 |
 | [src/components/meri-shell/recent-journey-deletion.test.ts](../src/components/meri-shell/recent-journey-deletion.test.ts) | 测试（对应模块边界） | 验证 owner-scoped DELETE、失败不报成功及并发重复删除的控制。 |
 | [src/components/meri-shell/recent-journey-deletion.ts](../src/components/meri-shell/recent-journey-deletion.ts) | 表现层 | 首页删除请求及请求去重，失败时仍允许重试。 |
-| [src/components/meri-shell/recent-journeys-markup.test.tsx](../src/components/meri-shell/recent-journeys-markup.test.tsx) | 测试（对应模块边界） | 验证旅程导航和操作控件为同级元素，避免交互控件嵌套造成误导航；有封面的卡显示照片，没有的只留插画。 |
-| [src/components/meri-shell/recent-journeys-model.test.ts](../src/components/meri-shell/recent-journeys-model.test.ts) | 测试（对应模块边界） | 验证空/单/多旅程、显示数量、首尾循环切换与交互目标的导航规则。 |
-| [src/components/meri-shell/recent-journeys-model.ts](../src/components/meri-shell/recent-journeys-model.ts) | 表现层 | 纯前端规则：最近列表、可见数量、首尾循环的下一索引及点击导航边界。 |
+| [src/components/meri-shell/recent-journeys-markup.test.tsx](../src/components/meri-shell/recent-journeys-markup.test.tsx) | 测试（对应模块边界） | 验证旅程导航和操作控件为同级元素，避免交互控件嵌套造成误导航；有封面的卡显示照片，没有的只留插画。；C1：只有示范时显示「示范行程」标题、卡片打开 /samples/…、没有删除；两者都有时出标签 |
+| [src/components/meri-shell/recent-journeys-model.test.ts](../src/components/meri-shell/recent-journeys-model.test.ts) | 测试（对应模块边界） | 验证空/单/多旅程、显示数量、首尾循环切换与交互目标的导航规则。；C1：卡片标题用城市短名 |
+| [src/components/meri-shell/recent-journeys-model.ts](../src/components/meri-shell/recent-journeys-model.ts) | 表现层 | 纯前端规则：最近列表、可见数量、首尾循环的下一索引及点击导航边界。；C1：`journeyCardTitle`，卡片标题为保存的城市短名（大理 · 迪庆），只有省就写省名 |
 | [src/components/meri-shell/recent-journeys.module.css](../src/components/meri-shell/recent-journeys.module.css) | 表现层 | 最近旅程卡片、轮播箭头及操作样式；局部圆角与透明遮罩柔化两侧卡片及视口切口，中央卡片保持清晰。 |
-| [src/components/meri-shell/recent-journeys.tsx](../src/components/meri-shell/recent-journeys.tsx) | 表现层 | 最近旅程 React 组件，适配 Aceternity Carousel 的居中平移轨道、透视缩放及 Motion 悬停视差；支持循环切换、手势、键盘、导航和删除后的列表更新；有封面照片的卡在插画上叠放该照片。 |
-| [src/components/i18n/messages.ts](../src/components/i18n/messages.ts) | 表现层 | 界面文字中英字典（介绍页与示例照片署名、首页、最近旅程、旅程页面各区域、我的旅程列表），英文定结构、中文类型上必须对应，带参数的句子与日期格式为函数；`photoCredits` 提供照片来源确认弹窗、来源按钮和缩小副本说明。；第 2 步加聊天的「额度用完」「演示暂停」两句U1：旅程概览「Meri 记得」的空状态文字。 |
+| [src/components/meri-shell/recent-journeys.tsx](../src/components/meri-shell/recent-journeys.tsx) | 表现层 | 最近旅程 React 组件，适配 Aceternity Carousel 的居中平移轨道、透视缩放及 Motion 悬停视差；支持循环切换、手势、键盘、导航和删除后的列表更新；有封面照片的卡在插画上叠放该照片。；C1：卡片缩小（224×160），电脑上一排三张；有自己的旅程又有示范时两个标签「继续探索 | 示范行程」，只有示范时只显示「示范行程」；示范卡片标「示范」、按钮「看看这趟」、不能删除 |
+| [src/components/i18n/messages.ts](../src/components/i18n/messages.ts) | 表现层 | 界面文字中英字典（介绍页与示例照片署名、首页、最近旅程、旅程页面各区域、我的旅程列表），英文定结构、中文类型上必须对应，带参数的句子与日期格式为函数；`photoCredits` 提供照片来源确认弹窗、来源按钮和缩小副本说明。；第 2 步加聊天的「额度用完」「演示暂停」两句U1：旅程概览「Meri 记得」的空状态文字。；C1：示范行程的标题、按钮、标记和标签文字 |
 | [src/components/i18n/locale-context.tsx](../src/components/i18n/locale-context.tsx) | 表现层 | LocaleProvider 与 useLocale/useMessages；Provider 之外默认英文（仅测试中出现）。 |
 
 ### 6.4a 介绍页表现层
@@ -373,9 +374,10 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/trip-plan/pdf-export/print/handbook-day.tsx](../src/components/trip-plan/pdf-export/print/handbook-day.tsx) | 表现层 | 每日天气、穿搭、分时段景点、营业与预约、路段。 |
 | [src/components/trip-plan/pdf-export/print/handbook-city.tsx](../src/components/trip-plan/pdf-export/print/handbook-city.tsx) | 表现层 | 城市住宿、参考价格、特色菜和餐厅核实状态。 |
 | [src/components/trip-plan/pdf-export/print/handbook-photos.tsx](../src/components/trip-plan/pdf-export/print/handbook-photos.tsx) | 表现层 | 现有照片的打印尺寸、来源与署名。 |
-| [src/components/trip-plan/plan-handoff-page.tsx](../src/components/trip-plan/plan-handoff-page.tsx) | 表现层 | 真实计划页，展示快照里的旅程事实，挂「Meri 记得」和行程区块（回答计划的问题后让「Meri 记得」重新读取），没有交接时提示回旅程；1.2107 起补填出发地后换成服务器给的新交接并存回本标签页。；2026-11-21：左上角改为「回到主页」；没有标签页快照时用服务端的快照 |
+| [src/components/trip-plan/plan-handoff-page.tsx](../src/components/trip-plan/plan-handoff-page.tsx) | 表现层 | 真实计划页，展示快照里的旅程事实，挂「Meri 记得」和行程区块（回答计划的问题后让「Meri 记得」重新读取），没有交接时提示回旅程；1.2107 起补填出发地后换成服务器给的新交接并存回本标签页。；2026-11-21：左上角改为「回到主页」；没有标签页快照时用服务端的快照；C1：导出 `PlanFacts` 给示范页用 |
+| [src/components/trip-plan/sample-plan-page.tsx](../src/components/trip-plan/sample-plan-page.tsx) | 表现层 | C1 示范页：「示范行程」、生成日期和只读说明、行程信息、旅行者的偏好（只读）、折叠的「查看过程」和只读计划。 |
 | [src/components/trip-plan/plan-handoff-page.module.css](../src/components/trip-plan/plan-handoff-page.module.css) | 样式 | 真实计划页的事实、偏好和行程区块布局。 |
-| [src/components/trip-plan/plan-draft-section.tsx](../src/components/trip-plan/plan-draft-section.tsx) | 表现层 | 开始或接上计划运行，用 EventSource 跟随进度：活动流、问题卡（回答后从最后一个事件重新连接，并通知刷新「Meri 记得」）、路线条和逐块出现的每日卡片；运行结束后换成保存的版本，显示统计、冲突、按时段分组的每日卡片、当天照片、时间锚点、待核实字段和出处；失败时按错误码说明并可重试；1.2013 起每站显示核实标签（当天开放、部分关闭、需预约、从第 N 天换来）、开放与预约的事实行和「当天关闭」冲突；1.2100 起在每天的卡片上面放天地图地图卡片，选中的天和展开的卡片联动。；1.2115：有出发地、没交通方式时在启程卡下面显示交通方式按钮；火车超过 12 小时又有航班时显示切换按钮；1.2117：每天的卡片标题显示当地天气，展开写预报或「出发前再看预报」，户外景点在天气差或海拔差 300 m 以上时写自己的预报；有天气时末尾写「天气为预报，出发前请再查看」和 Open-Meteo 的署名链接；1.2117 穿衣：地图下面放换装间，日程卡里一行「今日穿搭」跳过去，日程后面放打包清单；1.2117 住宿：每座城最后一天后面放住宿卡，「在地图上看」把酒店标到地图上；W1：提问后连接不断，服务器暂停时才关，回答后再连 |
+| [src/components/trip-plan/plan-draft-section.tsx](../src/components/trip-plan/plan-draft-section.tsx) | 表现层 | 开始或接上计划运行，用 EventSource 跟随进度：活动流、问题卡（回答后从最后一个事件重新连接，并通知刷新「Meri 记得」）、路线条和逐块出现的每日卡片；运行结束后换成保存的版本，显示统计、冲突、按时段分组的每日卡片、当天照片、时间锚点、待核实字段和出处；失败时按错误码说明并可重试；1.2013 起每站显示核实标签（当天开放、部分关闭、需预约、从第 N 天换来）、开放与预约的事实行和「当天关闭」冲突；1.2100 起在每天的卡片上面放天地图地图卡片，选中的天和展开的卡片联动。；1.2115：有出发地、没交通方式时在启程卡下面显示交通方式按钮；火车超过 12 小时又有航班时显示切换按钮；1.2117：每天的卡片标题显示当地天气，展开写预报或「出发前再看预报」，户外景点在天气差或海拔差 300 m 以上时写自己的预报；有天气时末尾写「天气为预报，出发前请再查看」和 Open-Meteo 的署名链接；1.2117 穿衣：地图下面放换装间，日程卡里一行「今日穿搭」跳过去，日程后面放打包清单；1.2117 住宿：每座城最后一天后面放住宿卡，「在地图上看」把酒店标到地图上；W1：提问后连接不断，服务器暂停时才关，回答后再连；C1：`ReadOnlyPlan` 只读展示保存的计划（过程折叠、不能补填、切换或刷新天气） |
 | [src/components/trip-plan/plan-weather.tsx](../src/components/trip-plan/plan-weather.tsx) | 表现层 | 1.2117：天气徽章、当天预报行、户外景点自己的预报、「天气为预报，出发前请再查看」和 Open-Meteo 署名，中英文；1.2117 导出 `SkyIcon` 给换装间的天数标签用 |
 | [src/components/trip-plan/plan-weather-view.ts](../src/components/trip-plan/plan-weather-view.ts) | 表现层纯函数 | 1.2117：一天的城市天气或「太远」、户外景点何时单独显示、是否需要署名 |
 | [src/components/trip-plan/plan-weather-view.test.ts](../src/components/trip-plan/plan-weather-view.test.ts) | 测试 | 当天天气、超出预报、户外景点的显示条件、署名。 |
@@ -474,6 +476,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/domain/location/place-name.ts](../src/domain/location/place-name.ts) | 领域层 | `isFacilityName(name)`：名字以 大门/北门/入口/出口/游客中心/停车场/观景台/索道/售票处/验票点… 结尾的是设施，不是地点本身。天地图把它们和景区本体归在同一个类别（180400），只能看名字分辨。 |
 | [src/domain/location/place-name.test.ts](../src/domain/location/place-name.test.ts) | 测试（对应模块边界） | 验证设施后缀被识别，以及 天安门 / 观复博物馆 / 玉龙雪山国家级风景名胜区 这类名字不被误判。 |
 | [src/domain/location/place-image.ts](../src/domain/location/place-image.ts) | 领域层 | 地点照片类型（https 链接、本地图集 `/photos/` 或运行时照片 `/media/place-photos/pixabay-<ID>.<ext>` + 说明文字 + 可选署名 credit）与读取校验，不合法时视为没有照片；照片规则版本 `placePhotoRulesVersion`（存成没图的推荐卡按新版本重查一次）。 |
+| [src/domain/location/short-place-name.ts](../src/domain/location/short-place-name.ts) | 领域层 | 地名短名：大理白族自治州 → 大理、丽江市 → 丽江；12306 和首页卡片标题共用。 |
 | [src/domain/locale/locale.ts](../src/domain/locale/locale.ts) | 领域层 | 支持的语言 zh/en、合法性判断及 `<html lang>` 取值。 |
 | [src/domain/location/recommendation-identity.test.ts](../src/domain/location/recommendation-identity.test.ts) | 测试（对应模块边界） | 验证等价名称归一化，保留不同山峰/路线/相似地名的独立性。 |
 | [src/domain/location/recommendation-identity.ts](../src/domain/location/recommendation-identity.ts) | 领域层 | 推荐名和地区名标准化，处理空白、全角及受支持后缀，不做地点网络核验。 |
@@ -685,6 +688,9 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/capabilities/planning/plan-run-service.ts](../src/capabilities/planning/plan-run-service.ts) | 应用层 | 在后台运行 plan-generation 工作流：同一份交接复用运行、等待中的运行或已保存的计划；把 Mastra 事件流转成进度事件、编号、立即推给页面并依次写库；运行暂停时标为 suspended；回答时认领、把答案存成偏好、用 resumeStream 从快照恢复并接着编号；8 分钟兜底时限（每段分别计时）；结束时记状态、错误码、用量和不含等待的用时；服务器重启留下的运行标为中断。1.2018：自写的答案先经 `labelAnswer`，原话存成偏好，要放弃的城市随恢复数据交给路线。；第 2 步：新开规划前查站点上限（总开关、Kimi 当天的钱、当天已新建的规划数），被拒回 `limited`；跑到一半 Kimi 被拒时错误码写 `daily_quota` / `paid_calls_paused`；第 3 步：按访客（数据库，失败不算）和按 IP（内存 24 小时，失败退回）的规划次数，被拒回 `guest_runs` / `address_runs`；W1（1.2230）：运行还在核实时收到的交通回答先存在内存（`heldAnswers`），暂停时直接接着跑、不进 suspended；同一个问题只收一次答案（`answeredQuestions`）；P1：新运行记 `plannerMode`，按它选工作流；plan-execute 的回答从 `plan-execute` 步骤恢复 |
 | [src/capabilities/planning/plan-run-service-instance.ts](../src/capabilities/planning/plan-run-service-instance.ts) | 装配 | 用 Postgres 的运行和偏好 repository、Mastra 注册的工作流组装 PlanRunService（第一次运行时才加载 Agent）。；第 2 步接上每天规划数和 Kimi 的拒绝判断；第 3 步接上访客和 IP 的规划次数；P1：读 `PLANNER_MODE`，不认识的值警告并用 workflow |
 | [src/capabilities/planning/plan-run-repository-instance.ts](../src/capabilities/planning/plan-run-repository-instance.ts) | 装配 | 计划运行 repository 的 Postgres 实例。 |
+| [src/capabilities/samples/sample-trips.ts](../src/capabilities/samples/sample-trips.ts) | 应用层 | C1：示范卡片（按顺序，只要有计划的，标题和日期取计划生成时的行程，封面取第一天的照片）和示范页数据（最新版本加那次运行的全部事件）；地址格式不对或没有计划时找不到。 |
+| [src/capabilities/samples/sample-trips.test.ts](../src/capabilities/samples/sample-trips.test.ts) | 测试 | 卡片顺序、跳过没计划的示范、封面；示范页读版本和事件，未知或不合格的地址找不到。 |
+| [src/capabilities/samples/sample-trip-repository-instance.ts](../src/capabilities/samples/sample-trip-repository-instance.ts) | 装配 | Postgres 的示范行程 repository。 |
 | [src/capabilities/planning/plan-run-route.test.ts](../src/capabilities/planning/plan-run-route.test.ts) | 测试 | 经客户端模型验证开始运行与已保存计划、旅程变化 409、没有城市、错误映射、版本过期判断、SSE 按 Last-Event-ID 续传及页面按事件推出状态、调研每城一行而选点只留一行、每天照片的选择，以及时段分组和出处列表。 |
 
 ### 6.11b Agent（Mastra）
@@ -831,7 +837,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/rail/rail-mcp.ts](../src/platform/rail/rail-mcp.ts) | 外部集成适配器 | 1.2108：12306-mcp 0.3.10 的子进程，`@mastra/mcp` 客户端；只有 `RAIL_PROVIDER=12306` 时可用，第一次调用 `railTools()` 才启动并一直复用，进程退出时关掉；导入和 `next dev` 不启动；启动本身向 12306 发 3 个请求。 |
 | [src/platform/rail/rail-budget.ts](../src/platform/rail/rail-budget.ts) | 基础设施/限流 | 1.2108（1.2111 起用共享的 daily-budget）：全进程一个队列，请求间隔 ≥3 秒；每天（北京时间）最多 100 个请求，计数存 `.cache/rail-requests.json`；失败后暂停 30 分钟。 |
 | [src/platform/rail/rail-budget.test.ts](../src/platform/rail/rail-budget.test.ts) | 测试 | 每日上限、跨天重新计数、失败后的暂停。 |
-| [src/platform/rail/rail-names.ts](../src/platform/rail/rail-names.ts) | 外部集成适配器 | 1.2108：行政区名转 12306 的城市短名（大理白族自治州 → 大理），点选出发地的地区取城市（上海市闵行区 → 上海）。 |
+| [src/platform/rail/rail-names.ts](../src/platform/rail/rail-names.ts) | 外部集成适配器 | 1.2108：行政区名转 12306 的城市短名（大理白族自治州 → 大理），点选出发地的地区取城市（上海市闵行区 → 上海）。；C1：短名规则移到 `domain/location/short-place-name.ts`，这里沿用 |
 | [src/platform/rail/rail-names.test.ts](../src/platform/rail/rail-names.test.ts) | 测试 | 自治州、市、直辖市和地区的转换。 |
 | [src/platform/rail/rail-12306.ts](../src/platform/rail/rail-12306.ts) | 外部集成适配器 | 1.2108：查两座城某天的火车：车站名来自子进程自己的车站表（不发请求），只有查余票发请求（每次 2 个，记入每日上限）；超出预售期改查同星期几的参考日期；JSON 结果用 zod 校验；出发站和到达站必须属于这两座城，到达时间由出发加历时计算；「有回应没数据」算没车，真正失败才暂停。 |
 | [src/platform/rail/rail-variflight.ts](../src/platform/rail/rail-variflight.ts) | 外部集成适配器 | 2026-11-22：飞常准 Tripmatch `searchTrainTickets` 查火车（上线默认）：一次 ¥0.25，走飞常准的钱数预算；只留两座城自己的车站、按出发时段过滤、去重；「暂无数据」算没有车次；失败暂停、不重试。和 12306 适配器同一种回答 |
@@ -887,6 +893,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/persistence/database/schema/trip-messages.ts](../src/platform/persistence/database/schema/trip-messages.ts) | 数据库基础设施 | trip_messages 表和角色 enum，正文/presentation/时间戳及 Trip 外键级联。 |
 | [src/platform/persistence/database/schema/trip-preferences.ts](../src/platform/persistence/database/schema/trip-preferences.ts) | 基础设施/schema | trip_preferences 表、四个 enum（含 1.2017 的 pace）、(trip_id, status) 索引和「只有节奏偏好有方向」的 CHECK 约束。 |
 | [src/platform/persistence/database/schema/plan-runs.ts](../src/platform/persistence/database/schema/plan-runs.ts) | 基础设施/schema | plan_runs、plan_run_events、plan_versions 三张表和 plan_run_status enum、外键、唯一约束与索引。；P1：`planner_mode` 列 |
+| [src/platform/persistence/database/schema/sample-trips.ts](../src/platform/persistence/database/schema/sample-trips.ts) | 基础设施/schema | C1：`sample_trips`（地址、旅程、顺序）。 |
 | [src/platform/persistence/database/schema/catalog-entries.ts](../src/platform/persistence/database/schema/catalog-entries.ts) | 基础设施/schema | catalog_entries 表（RAG 第 1 步）：目录条目、固定和原始标签、historical/source_refs（只存不展示）、不定维度的 embedding（第 3 步再定维度）；(prefecture, kind) 索引、name 和 aliases_text 的 pg_trgm 索引，kind/confidence 检查约束。 |
 | [src/platform/persistence/database/schema/trip-states.ts](../src/platform/persistence/database/schema/trip-states.ts) | 数据库基础设施 | trip_states 表，以 Trip ID 为主键，JSONB 保存状态，删除 Trip 时级联。 |
 | [src/platform/persistence/database/schema/trips.ts](../src/platform/persistence/database/schema/trips.ts) | 数据库基础设施 | trips 表及 idea/planning enum，保存 ID/owner/status/时间戳。 |
@@ -897,6 +904,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/persistence/in-memory/in-memory-trip-state-repository.test.ts](../src/platform/persistence/in-memory/in-memory-trip-state-repository.test.ts) | 测试（对应模块边界） | 验证创建/读取、替换更新及内存比较更新。 |
 | [src/platform/persistence/in-memory/in-memory-trip-state-repository.ts](../src/platform/persistence/in-memory/in-memory-trip-state-repository.ts) | 基础设施端口/适配器 | 内存 TripStateRepository，实现存取和 CAS，供应用测试模拟状态冲突。 |
 | [src/platform/persistence/in-memory/in-memory-plan-run-repository.ts](../src/platform/persistence/in-memory/in-memory-plan-run-repository.ts) | 基础设施端口/适配器 | 内存 PlanRunRepository，供工作流测试和验证脚本使用；含 1.2107 的 `fillPlanFacts`。；第 2 步加 `countRunsStartedSince` |
+| [src/platform/persistence/in-memory/in-memory-sample-trip-repository.ts](../src/platform/persistence/in-memory/in-memory-sample-trip-repository.ts) | 测试替身 | 内存里的示范行程。 |
 | [src/platform/persistence/journey-summary-repository.ts](../src/platform/persistence/journey-summary-repository.ts) | 持久化端口/读模型 | JourneySummary 读模型（含已保存的省/市/景点，供封面照片用）和按 owner 列表接口，不作为可变状态仓库。 |
 | [src/platform/persistence/postgres/postgres-journey-summary-repository.test.ts](../src/platform/persistence/postgres/postgres-journey-summary-repository.test.ts) | 测试（对应模块边界） | mock 验证权威状态投影、owner 过滤、缺状态、certainty 保留及已保存地点的投影。 |
 | [src/platform/persistence/postgres/postgres-journey-summary-repository.ts](../src/platform/persistence/postgres/postgres-journey-summary-repository.ts) | 基础设施端口/适配器 | 关联 Trip 与当前状态，按 owner 查询并投影列表摘要（含已保存的地点结构），不使用旧 Trip 字段。 |
@@ -904,6 +912,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/persistence/postgres/postgres-trip-preference-repository.ts](../src/platform/persistence/postgres/postgres-trip-preference-repository.ts) | 基础设施/存储 | Drizzle 实现：替换对话提取是先删后插两步、没有事务；删除只改状态；读出的时间转成 ISO（交接 schema 要求）。 |
 | [src/platform/persistence/postgres/postgres-trip-preference-repository.test.ts](../src/platform/persistence/postgres/postgres-trip-preference-repository.test.ts) | 测试 | 用数据库替身验证先删后插、只改状态、错误包装，以及 Postgres 时间格式读回为 ISO。 |
 | [src/platform/persistence/postgres/postgres-plan-run-repository.ts](../src/platform/persistence/postgres/postgres-plan-run-repository.ts) | 基础设施/存储 | Drizzle 实现：建运行、按条件在 running 与 suspended 之间切换（认领回答）、只结束仍在运行的行、找最近运行、按 seq 写读事件、按旅程递增版本号、补填出发地时更新版本和运行的交接（1.2107 `fillPlanFacts`，先版本后运行）；读出的交接、事件、计划、TripState 和偏好都重新校验，时间转成 ISO。；第 2 步加 `countRunsStartedSince`（按 `started_at` 计数）；第 3 步加 `countOwnerRunsStartedSince`（连 `trips` 按主人数当天成功、在跑、在等回答的规划）；P1：读出 `plannerMode` |
+| [src/platform/persistence/postgres/postgres-sample-trip-repository.ts](../src/platform/persistence/postgres/postgres-sample-trip-repository.ts) | 基础设施 | 示范行程的列出、按地址查找和保存（按地址覆盖）。 |
 | [src/platform/persistence/postgres/postgres-trip-message-repository.ts](../src/platform/persistence/postgres/postgres-trip-message-repository.ts) | 基础设施端口/适配器 | PostgreSQL 消息插入/读取，完整双边 turn 单次 insert，稳定 ID 重试及 presentation 校验；按 id+trip+assistant 替换 presentation（推荐卡照片，唯一的消息更新）。 |
 | [src/platform/persistence/postgres/postgres-trip-repository.test.ts](../src/platform/persistence/postgres/postgres-trip-repository.test.ts) | 测试（对应模块边界） | mock 数据库验证字段映射、owner 条件、列表/删除及错误 cause。 |
 | [src/platform/persistence/postgres/postgres-trip-repository.ts](../src/platform/persistence/postgres/postgres-trip-repository.ts) | 基础设施端口/适配器 | PostgreSQL Trip 增查删适配，显式字段映射、owner 过滤和错误包装。 |
@@ -912,6 +921,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/persistence/trip-message-repository.ts](../src/platform/persistence/trip-message-repository.ts) | 持久化端口/读模型 | 消息存储端口，定义完整 turn、单消息、列表及助手消息 presentation 替换能力。 |
 | [src/platform/persistence/trip-preference-repository.ts](../src/platform/persistence/trip-preference-repository.ts) | 基础设施/接口 | 偏好 repository：列出、替换对话提取、新增、标为删除。 |
 | [src/platform/persistence/plan-run-repository.ts](../src/platform/persistence/plan-run-repository.ts) | 基础设施/接口 | 计划运行 repository：运行（含暂停与恢复的状态切换）、事件和计划版本的读写契约；1.2107 加补填事实后的版本与交接更新。；第 2 步加 `countRunsStartedSince` |
+| [src/platform/persistence/sample-trip-repository.ts](../src/platform/persistence/sample-trip-repository.ts) | 端口 | 示范行程 repository 接口和地址格式。 |
 | [src/platform/persistence/trip-repository.ts](../src/platform/persistence/trip-repository.ts) | 持久化端口/读模型 | Trip 存储端口，定义创建、owner-scoped 查询/删除等，不写具体 SQL。 |
 | [src/platform/persistence/trip-state-repository.ts](../src/platform/persistence/trip-state-repository.ts) | 持久化端口/读模型 | TripState 存储端口，包含读取/更新及可选 compareAndUpdate；生产实现使用 CAS。 |
 
@@ -948,6 +958,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [drizzle/meta/0015_snapshot.json](../drizzle/meta/0015_snapshot.json) | 数据库演进/工具元数据 | 第 15 次迁移生成的完整 schema 快照。 |
 | [drizzle/0016_trip_preference_workspace.sql](../drizzle/0016_trip_preference_workspace.sql) | 迁移 | U1：偏好来源枚举加 `workspace`（Workspace 里添加的偏好）。 |
 | [drizzle/0017_planner_mode.sql](../drizzle/0017_planner_mode.sql) | 迁移 | P1：`plan_runs.planner_mode`（枚举 workflow / plan-execute，默认 workflow）。 |
+| [drizzle/0018_sample_trips.sql](../drizzle/0018_sample_trips.sql) | 迁移 | C1：`sample_trips` 表。 |
 | [drizzle/meta/0016_snapshot.json](../drizzle/meta/0016_snapshot.json) | 数据库演进/工具元数据 | 第 16 次迁移生成的完整 schema 快照。 |
 | [drizzle/meta/0014_snapshot.json](../drizzle/meta/0014_snapshot.json) | 数据库演进/工具元数据 | 第 14 次迁移生成的完整 schema 快照（含 catalog_entries）。 |
 | [drizzle/meta/_journal.json](../drizzle/meta/_journal.json) | 数据库演进/工具元数据 | Drizzle 迁移顺序记录，包含 0000–0009；不等于某环境已全部执行。 |
@@ -964,6 +975,9 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [scripts/eval-plan-score.ts](../scripts/eval-plan-score.ts) | 评测工具 | 用例格式（`evalCaseSchema`）、从用例生成 PlanHandoff、从事件和计划算指标（时长、各阶段耗时、token、调研/验证搜索、天地图查询、重试、覆盖、检查结果、预约、冲突、修复轮数），以及代码判定的断言；纯函数，无 IO。 |
 | [scripts/eval-plan-score.test.ts](../scripts/eval-plan-score.test.ts) | 测试 | 生成 handoff 的日期推算、指标来自事件和计划、周一闭馆/缺预约/空天各自判不通过、没有计划时给出原因。 |
 | [scripts/import-catalog.ts](../scripts/import-catalog.ts) | 维护工具 | 把 `CATALOG_DIR`（私有仓库根目录）的 `data/cities/*.ndjson` 导入 catalog_entries：先全部校验，有问题一行不写；一个事务里按 id 写入、删掉目录里已没有的条目，可重复执行；`catalog_version` 记私有仓库提交号（有未提交改动加 -dirty）；`--dry-run` 只报增改删数。连任何 Postgres（VPS 经 SSH 隧道）。有 `data/enrichment/summaries.ndjson` 时按 id 换上 Meri 口吻的摘要（1.2222），摘要变了向量会清空，之后跑 embed-catalog。 |
+| [scripts/samples.ts](../scripts/samples.ts) | 维护工具 | C1：`mark` 把有计划的旅程标成示范；`export` 把每个示范的旅程、状态、运行、事件、计划版本和示范行写成私有仓库里的 `<地址>.json`；`import` 先校验全部文件再逐个事务写入，已有的行跳过，可重复执行。 |
+| [scripts/samples-bundle.ts](../scripts/samples-bundle.ts) | 维护工具 | 示范文件的格式和一致性检查（行是否属于同一旅程和运行、事件编号连续）。 |
+| [scripts/samples-bundle.test.ts](../scripts/samples-bundle.test.ts) | 测试 | 一致的文件可导入；别的旅程或运行的行、乱序事件、不合格的地址被拒。 |
 | [scripts/embed-catalog.ts](../scripts/embed-catalog.ts) | 维护工具 | 给 catalog_entries 里没有向量的行算向量（百炼，每次 20 条），写回时核对 search_text 没变；可重复执行，`--dry-run` 只报数。 |
 | [scripts/embed-catalog-batches.ts](../scripts/embed-catalog-batches.ts) | 维护工具 | 按每次请求的条数分批。 |
 | [scripts/embed-catalog-batches.test.ts](../scripts/embed-catalog-batches.test.ts) | 测试 | 分批的顺序、最后一批、空、非法批大小。 |

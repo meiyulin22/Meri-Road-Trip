@@ -4,6 +4,7 @@ import test from "node:test";
 import type { JourneySummary } from "@/platform/persistence/journey-summary-repository";
 
 import {
+  journeyCardTitle,
   recentJourneyIndexAfterStep,
   recentJourneysForHome,
   shouldOpenJourneyCard,
@@ -56,4 +57,12 @@ test("steps through recent journeys and wraps at both ends", () => {
   assert.equal(recentJourneyIndexAfterStep(5, 4, 1), 0);
   assert.equal(recentJourneyIndexAfterStep(5, 2, -1), 1);
   assert.equal(recentJourneyIndexAfterStep(5, 2, 1), 3);
+});
+
+test("a card's title is the saved cities by their short names, a province alone by its name, else the destination", () => {
+  const areas = [{ province: "云南省", places: [{ name: "大理白族自治州", spots: [] }, { name: "迪庆藏族自治州", spots: [] }] }];
+  assert.equal(journeyCardTitle({ destination: "云南省 大理白族自治州、迪庆藏族自治州", destinationAreas: areas }), "大理 · 迪庆");
+  assert.equal(journeyCardTitle({ destination: "陕西省", destinationAreas: [{ province: "陕西省", places: [] }] }), "陕西");
+  assert.equal(journeyCardTitle({ destination: "Dalian", destinationAreas: [] }), "Dalian");
+  assert.equal(journeyCardTitle({ destination: null, destinationAreas: [] }), null);
 });

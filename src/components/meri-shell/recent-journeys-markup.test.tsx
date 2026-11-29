@@ -64,3 +64,21 @@ test("a card shows its cover photo when there is one, and only the illustration 
   assert.match(markup, /lijiang/);
   assert.match(markup, /<img alt=""/);
 });
+
+test("sample trips: alone under their own heading, or beside the visitor's journeys as a second tab (C1)", async () => {
+  const { RecentJourneys } = await import("./recent-journeys");
+  const { LocaleProvider } = await import("@/components/i18n/locale-context");
+  const sample = { ...journey, id: "6c0f0c1e-2c51-4f0b-9a0e-3d7f2d1c9b11", name: "云南三城", slug: "yunnan", cover: null };
+  const only = renderToStaticMarkup(<LocaleProvider locale="zh"><RecentJourneys journeys={[]} samples={[sample]} /></LocaleProvider>);
+  assert.match(only, /<h2[^>]*>示范行程<\/h2>/);
+  assert.match(only, /href="\/samples\/yunnan"/);
+  assert.match(only, /看看这趟/);
+  assert.match(only, />示范</);
+  // A sample cannot be deleted.
+  assert.doesNotMatch(only, /旅程操作|role="tablist"/);
+  const both = renderToStaticMarkup(<LocaleProvider locale="zh"><RecentJourneys journeys={[journey]} samples={[sample]} /></LocaleProvider>);
+  assert.match(both, /role="tablist"/);
+  assert.match(both, /aria-selected="true"[^>]*>继续探索</);
+  assert.match(both, /href="\/trips\/3d17d2c7/);
+  assert.equal(renderToStaticMarkup(<RecentJourneys journeys={[]} samples={[]} />), "");
+});

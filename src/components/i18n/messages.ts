@@ -79,6 +79,10 @@ const en = {
     confirmDelete: "Delete",
     deleting: "Deleting…",
     deleteFailed: "Could not delete this Journey. Please try again.",
+    samplesTitle: "Sample trips",
+    sampleOpen: "See this trip",
+    sampleBadge: "Sample",
+    tabs: "Your journeys or sample trips",
   },
   workspace: {
     homeLabel: "Meri home",
@@ -508,6 +512,10 @@ const zh: Messages = {
     confirmDelete: "删除",
     deleting: "删除中…",
     deleteFailed: "没能删除这个旅程，请重试。",
+    samplesTitle: "示范行程",
+    sampleOpen: "看看这趟",
+    sampleBadge: "示范",
+    tabs: "你的旅程或示范行程",
   },
   workspace: {
     homeLabel: "Meri 首页",

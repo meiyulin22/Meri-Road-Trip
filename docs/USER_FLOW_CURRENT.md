@@ -57,9 +57,12 @@ flowchart TD
 | /photo-credits | [介绍页照片署名](../src/app/photo-credits/page.tsx) | 查看介绍页使用的三座城市代表图；点击署名沿用来源确认弹窗 |
 | 首页输入一句旅行想法 | [`/`](../src/app/page.tsx) → [NewTripComposer](../src/components/meri-shell/new-trip-composer.tsx) | 提取草稿，创建 Journey，开场成功后跳转 Workspace |
 | 首页点最近旅程 | [RecentJourneys](../src/components/meri-shell/recent-journeys.tsx) | 打开既有 Journey，不重新提取草稿 |
+| 首页点示范行程（C1） | [RecentJourneys](../src/components/meri-shell/recent-journeys.tsx) → [`/samples/[slug]`](../src/app/samples/%5Bslug%5D/page.tsx) | 打开只读的示范计划：不需要 cookie，不开始运行，不能修改、补填或重新生成；有「查看过程」 |
 | `/trips` 点旅程卡 | [旅程列表](../src/app/trips/page.tsx) | 打开已有 Workspace |
 | Workspace 左侧新旅程 | [TripWorkspace](../src/components/trip-workspace/trip-workspace.tsx) | 返回首页输入入口 |
 | `/trips/new` | [重定向](../src/app/trips/new/page.tsx) | 返回首页 |
+
+**首页卡片（C1，2026-11-29）：**输入框下面的卡片缩小成约 224×160，电脑上一排能看到三张。有自己的旅程又有示范行程时，上面是两个标签「继续探索 | 示范行程」，默认「继续探索」；只有示范行程时没有标签，只有「示范行程」标题；两样都没有时整栏不显示。卡片标题是保存的城市短名（「大理 · 迪庆」），下面是旅程名和日期。示范卡片左上角标「示范」，按钮是「看看这趟」，没有删除菜单，打开 `/samples/<地址>`。示范页显示「示范行程」、生成日期和「只能查看」的说明、行程信息、旅行者的偏好（只读）、折叠的「查看过程」（生成那次运行的全部阶段，含 Meri 的计划和调整），然后是和计划页一样的路线、地图、每天、交通、住宿和吃的，但没有补填出发地、切换火车飞机或刷新天气的按钮。示范数据来自真实运行，只存在私有仓库，部署时导入；没有导入时首页没有示范。
 
 首页输入框由 [NewTripComposer](../src/components/meri-shell/new-trip-composer.tsx) 管理创建流程，使用独立的 [ChatComposer](../src/components/ui/chat-composer.tsx) 展示输入区和底部工具栏（参考 Astryx ChatComposer 的布局，使用项目现有 CSS Modules、Motion 与 Lucide，并未安装 Astryx）。多行文字输入自动增高，最高 15rem 后内部滚动；Enter 提交，Shift+Enter 换行，中文输入法组合输入期间 Enter 不提交。空白且未聚焦时每 4 秒向上轮换一个旅行示例；聚焦、已有文字、输入被禁用或系统要求减少动态效果时停止轮换，隐藏页不轮换。示例只作提示，不写入输入或旅程状态。附件和麦克风图标按钮当前禁用，名称及悬停提示标明“上传文档 / 语音输入 · 即将支持”；不打开文件选择器、不请求麦克风权限，也没有上传、识别或模拟进度。发送仍走原有草稿提取与旅程创建流程，加载、失败保留输入和开场重试行为不变，新增文案由中英字典提供。
 

@@ -8,10 +8,12 @@ import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 import { useMessages } from "@/components/i18n/locale-context";
 import type { Messages } from "@/components/i18n/messages";
+import type { SampleTripCard } from "@/capabilities/samples/sample-trips";
 import type { PlaceImage } from "@/domain/location/place-image";
 import type { JourneySummary } from "@/platform/persistence/journey-summary-repository";
 
 import {
+  journeyCardTitle,
   recentJourneyIndexAfterStep,
   shouldOpenJourneyCard,
   visibleRecentJourneys,
@@ -23,14 +25,25 @@ type RecentJourneysProps = {
   journeys: readonly JourneySummary[];
   /** Cover photos by Journey ID; a Journey without one keeps the illustration. */
   covers?: Readonly<Record<string, PlaceImage>>;
+  /** The sample trips (C1): read-only plans every visitor can open. */
+  samples?: readonly SampleTripCard[];
 };
 
-export function RecentJourneys({ journeys, covers = {} }: RecentJourneysProps) {
+/** One card: the visitor's own Journey, or a sample trip that opens read-only and cannot be deleted. */
+type HomeCard = { readonly journey: JourneySummary; readonly cover?: PlaceImage; readonly sampleSlug: string | null };
+type Tab = "mine" | "samples";
+
+/**
+ * Below the composer: the visitor's own Journeys, and the sample trips (C1, 2026-11-29). With both,
+ * two tabs, the visitor's own first; with only samples, they alone under their own heading.
+ */
+export function RecentJourneys({ journeys, covers = {}, samples = [] }: RecentJourneysProps) {
   const text = useMessages().recentJourneys;
   const [deletedIds, setDeletedIds] = useState<readonly string[]>([]);
+  const [chosen, setChosen] = useState<Tab>("mine");
   const visibleJourneys = visibleRecentJourneys(journeys, deletedIds);
 
-  if (visibleJourneys.length === 0) {
+  if (visibleJourneys.length === 0 && samples.length === 0) {
     return null;
   }
 
@@ -38,27 +51,47 @@ export function RecentJourneys({ journeys, covers = {} }: RecentJourneysProps) {
     setDeletedIds((current) => [...current, tripId]);
   }
 
+  const tab: Tab = visibleJourneys.length === 0 ? "samples" : samples.length === 0 ? "mine" : chosen;
+  const cards: HomeCard[] = tab === "mine"
+    ? visibleJourneys.map((journey) => ({ journey, cover: covers[journey.id], sampleSlug: null }))
+    : samples.map(({ slug, cover, ...journey }) => ({ journey, cover: cover ?? undefined, sampleSlug: slug }));
+  const showTabs = visibleJourneys.length > 0 && samples.length > 0;
+
   return (
-    <section aria-labelledby="recent-journeys-title" className={styles.section} data-region="recent-journeys">
+    <section aria-labelledby={showTabs ? undefined : "recent-journeys-title"} aria-label={showTabs ? text.tabs : undefined}
+      className={styles.section} data-region="recent-journeys">
       <div className={styles.headingRow}>
-        <h2 id="recent-journeys-title">{text.title}</h2>
+        {showTabs ? (
+          <div className={styles.tabs} role="tablist" aria-label={text.tabs}>
+            {(["mine", "samples"] as const).map((item) => (
+              <button key={item} type="button" role="tab" id={`home-tab-${item}`} aria-selected={tab === item}
+                aria-controls="home-journey-cards" className={styles.tab} onClick={() => setChosen(item)}>
+                {item === "mine" ? text.title : text.samplesTitle}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <h2 id="recent-journeys-title">{tab === "mine" ? text.title : text.samplesTitle}</h2>
+        )}
       </div>
-      {visibleJourneys.length === 1 ? (
-        <div className={styles.single}>
-          <JourneyCard cover={covers[visibleJourneys[0].id]} journey={visibleJourneys[0]} isActive onDeleted={handleDeleted} />
-        </div>
-      ) : (
-        <JourneyCarousel covers={covers} journeys={visibleJourneys} onDeleted={handleDeleted} />
-      )}
+      <div id="home-journey-cards" role={showTabs ? "tabpanel" : undefined} aria-labelledby={showTabs ? `home-tab-${tab}` : undefined}>
+        {cards.length === 1 ? (
+          <div className={styles.single}>
+            <JourneyCard card={cards[0]} isActive onDeleted={handleDeleted} />
+          </div>
+        ) : (
+          <JourneyCarousel key={tab} cards={cards} onDeleted={handleDeleted} />
+        )}
+      </div>
     </section>
   );
 }
 
 function JourneyCarousel({
-  covers = {},
-  journeys,
+  cards,
   onDeleted,
-}: RecentJourneysProps & { readonly onDeleted: (tripId: string) => void }) {
+}: { readonly cards: readonly HomeCard[]; readonly onDeleted: (tripId: string) => void }) {
+  const journeys = cards.map(({ journey }) => journey);
   const text = useMessages().recentJourneys;
   const [selectedId, setSelectedId] = useState(journeys[0].id);
   const selectedIndex = Math.max(0, journeys.findIndex((journey) => journey.id === selectedId));
@@ -125,17 +158,16 @@ function JourneyCarousel({
           <ul className={styles.track} style={{
             transform: `translateX(calc(50% - var(--slide-width) / 2 - ${selectedIndex} * (var(--slide-width) + 1rem)))`,
           }}>
-            {journeys.map((journey, index) => (
-              <li className={styles.slide} data-active={index === selectedIndex} key={journey.id}>
+            {cards.map((card, index) => (
+              <li className={styles.slide} data-active={index === selectedIndex} key={card.journey.id}>
                 <JourneyCard
-                  cover={covers[journey.id]}
+                  card={card}
                   isActive={index === selectedIndex}
-                  journey={journey}
                   onDeleted={onDeleted}
                   onClick={(event) => {
                     if (!shouldOpenJourneyCard(selectedIndex, index, gestureWasDragged.current)) {
                       event.preventDefault();
-                      setSelectedId(journey.id);
+                      setSelectedId(card.journey.id);
                     }
                   }}
                 />
@@ -172,19 +204,19 @@ function JourneyCarousel({
 }
 
 function JourneyCard({
-  cover,
+  card,
   isActive,
-  journey,
   onClick,
   onDeleted,
 }: {
-  cover?: PlaceImage;
+  card: HomeCard;
   isActive: boolean;
-  journey: JourneySummary;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onDeleted: (tripId: string) => void;
 }) {
+  const { journey, cover, sampleSlug } = card;
   const text = useMessages().recentJourneys;
+  const title = journeyCardTitle(journey);
   const reduceMotion = useReducedMotion();
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
@@ -210,7 +242,7 @@ function JourneyCard({
       <Link
         aria-label={isActive ? text.open(journey.name) : text.select(journey.name)}
         className={styles.card}
-        href={`/trips/${encodeURIComponent(journey.id)}`}
+        href={sampleSlug ? `/samples/${encodeURIComponent(sampleSlug)}` : `/trips/${encodeURIComponent(journey.id)}`}
         draggable={false}
         onClick={onClick}
         tabIndex={isActive ? 0 : -1}
@@ -218,16 +250,17 @@ function JourneyCard({
         <motion.div aria-hidden="true" className={styles.cover}
           style={{ x: isActive && !reduceMotion ? x : 0, y: isActive && !reduceMotion ? y : 0 }}>
           {/* The Journey's first place, as its Workspace title shows it; without one, the illustration stays. */}
-          {cover ? <Image alt="" className={styles.coverPhoto} fill key={cover.url} sizes="(max-width: 600px) 80vw, 20rem" src={cover.url} /> : null}
+          {cover ? <Image alt="" className={styles.coverPhoto} fill key={cover.url} sizes="(max-width: 600px) 80vw, 15rem" src={cover.url} /> : null}
         </motion.div>
         <div className={styles.cardDetails}>
-          <span className={styles.destination}>{journey.destination ?? text.destinationNotSet}</span>
+          {sampleSlug ? <span className={styles.sampleBadge}>{text.sampleBadge}</span> : null}
+          <span className={styles.destination}>{title ?? text.destinationNotSet}</span>
           <span className={styles.name}>{journey.name}</span>
           <span className={styles.dates}>{formatDateRange(journey, text)}</span>
-          <span className={styles.openLabel}>{text.continueJourney}<ArrowRight aria-hidden="true" size={16} /></span>
+          <span className={styles.openLabel}>{sampleSlug ? text.sampleOpen : text.continueJourney}<ArrowRight aria-hidden="true" size={16} /></span>
         </div>
       </Link>
-      {isActive ? <RecentJourneyActions name={journey.name} onDeleted={onDeleted} tripId={journey.id} /> : null}
+      {isActive && !sampleSlug ? <RecentJourneyActions name={journey.name} onDeleted={onDeleted} tripId={journey.id} /> : null}
     </div>
   );
 }

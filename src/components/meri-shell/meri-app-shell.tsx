@@ -6,6 +6,9 @@ import { cookies } from "next/headers";
 import { journeySummaryRepository } from "@/capabilities/journey/journey-summary-repository-instance";
 import { loadMyJourneys } from "@/capabilities/journey/my-journeys";
 import { journeyCovers } from "@/capabilities/journey/journey-covers";
+import { loadSampleCards, type SampleTripCard } from "@/capabilities/samples/sample-trips";
+import { logger } from "@/platform/observability/logger";
+import { serializeError } from "@/platform/observability/serialize-error";
 import { tripMessageService } from "@/capabilities/conversation/trip-message-service-instance";
 import { readGuestId } from "@/platform/identity/guest-identity";
 import { createPlacePhotoProvider } from "@/platform/map-providers";
@@ -20,6 +23,20 @@ import { NewTripComposer } from "./new-trip-composer";
 import { RecentJourneys } from "./recent-journeys";
 import { recentJourneysForHome } from "./recent-journeys-model";
 
+/** The sample trips (C1); a database that cannot be read leaves the home page without them. */
+async function sampleCards(): Promise<SampleTripCard[]> {
+  try {
+    const [{ sampleTripRepository }, { planRunRepository }] = await Promise.all([
+      import("@/capabilities/samples/sample-trip-repository-instance"),
+      import("@/capabilities/planning/plan-run-repository-instance"),
+    ]);
+    return await loadSampleCards({ samples: sampleTripRepository, plans: planRunRepository });
+  } catch (error) {
+    logger.warn({ error: serializeError(error) }, "Sample trips not loaded for the home page");
+    return [];
+  }
+}
+
 export async function MeriAppShell() {
   const cookieStore = await cookies();
   const journeys = recentJourneysForHome(
@@ -32,6 +49,7 @@ export async function MeriAppShell() {
     photos: createPlacePhotoProvider(),
     waitMs: 1_500,
   }) : {};
+  const samples = await sampleCards();
   const locale = await requestLocale();
   const text = messages[locale].home;
 
@@ -101,7 +119,8 @@ export async function MeriAppShell() {
             {text.headline}
           </PixelHeading>
         )}
-        recentJourneys={journeys.length > 0 ? <RecentJourneys covers={covers} journeys={journeys} /> : null}
+        recentJourneys={journeys.length > 0 || samples.length > 0
+          ? <RecentJourneys covers={covers} journeys={journeys} samples={samples} /> : null}
       />
 
       <div className={styles.landscape} aria-hidden="true" />

@@ -550,6 +550,25 @@ function DraftLoading({ text }: { readonly text: Copy }) {
   );
 }
 
+/**
+ * A saved plan shown read-only, as on a sample trip (C1): the run's log folded under its header line,
+ * then the days, map, transport, stays and food, with nothing to fill in, switch or refresh.
+ */
+export function ReadOnlyPlan({ plan, progress, transport }: {
+  readonly plan: ReadyPlan;
+  readonly progress: ProgressView | null;
+  readonly transport: TransportPreference | null;
+}) {
+  const locale = useLocale();
+  const text = copy[locale];
+  return (
+    <div className={draftStyles.draft}>
+      {progress ? <PlanRunActivity view={progress} /> : null}
+      <DraftDays response={plan} text={text} locale={locale} transport={transport} gettingThere={null} />
+    </div>
+  );
+}
+
 function DraftDays({ response, text, locale, transport, gettingThere, onAddDates }: {
   readonly response: ReadyPlan;
   readonly onAddDates?: () => void;

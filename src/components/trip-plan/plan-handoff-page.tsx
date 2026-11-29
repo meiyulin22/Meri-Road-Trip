@@ -121,7 +121,8 @@ export function PlanHandoffPage({ tripId, savedHandoff = null }: {
   );
 }
 
-function PlanFacts({ state, words, endDateLabel, dayCount, addDates }: {
+/** The trip facts the plan was made from; also on the read-only sample page (C1). */
+export function PlanFacts({ state, words, endDateLabel, dayCount, addDates }: {
   readonly state: TripState;
   readonly words: Messages;
   readonly endDateLabel: string;

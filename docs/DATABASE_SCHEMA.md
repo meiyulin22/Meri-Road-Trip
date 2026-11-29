@@ -122,6 +122,7 @@ erDiagram
 | `plan_run_events.run_id → plan_runs.id` | 主键 (run_id, seq) 的一部分；`ON DELETE CASCADE` | 一次运行的进度事件，seq 从 1 递增 |
 | `plan_versions.trip_id → trips.id` | 非空外键；`ON DELETE CASCADE`；`unique(trip_id, version)` | 旅程的计划按版本号递增 |
 | `plan_versions.run_id → plan_runs.id` | 非空、唯一外键；`ON DELETE CASCADE` | 一次成功的运行保存一个版本；失败或中断的运行没有版本 |
+| `sample_trips.trip_id → trips.id` | 非空、唯一外键；`ON DELETE CASCADE` | C1：哪个旅程是示范行程；删除旅程同时取消示范 |
 | `trips.owner_guest_id → 访客 cookie` | 普通非空 UUID 列，没有 guest/user 表外键 | 所有权由应用按 cookie 中的 guest ID 检查；当前没有账户关系表 |
 
 图中 Trip 到状态是“1 对 0..1”：业务要求完整 Journey 有状态，但外键不能强制父表必须有子记录，创建中间步骤或异常可能留下缺状态 Trip。Workspace 单独处理状态缺失，列表查询使用 inner join，只列有状态的 Trip。
@@ -258,6 +259,17 @@ RAG 第 2 步（2026-11-25）起景点卡可带 `catalog`（`{ id, summary, high
 
 2026-11-25 首次导入：提交 4ac288c，2284 条（spot 1349、dish 316、restaurant 157、stay 254、transport 118、tip 90），127 个州/市。
 
+### 3.7b `sample_trips`：示范行程（C1，迁移 0018）
+
+| 数据库列 | TypeScript 属性 | 类型 | 约束 | 用途 |
+| --- | --- | --- | --- | --- |
+| `slug` | `slug` | text | 主键 | 网址里的名字，`/samples/<slug>`，小写字母、数字和短横线 |
+| `trip_id` | `tripId` | uuid | 非空、唯一、外键→trips.id，级联删除 | 展示的旅程；页面读它最新的计划版本和生成那一版的运行事件 |
+| `position` | `position` | integer | 非空 | 首页排列顺序 |
+| `created_at` | `createdAt` | timestamptz | 非空，默认 now() | 标成示范的时间 |
+
+示范行程本身是普通的 trips、trip_states、plan_runs、plan_run_events 和 plan_versions 行，这张表只说明哪些是示范。数据含目录内容，只放在私有仓库：[scripts/samples.ts](../scripts/samples.ts) 的 `export` 写出、`import` 写回（已有的行跳过）。
+
 ### 3.8 索引与约束范围
 
 各表主键提供唯一性及对应索引；除 trip_preferences 的 (trip_id, status)、plan_runs 的 (trip_id, started_at) 和 catalog_entries 的四个索引外，当前 schema 未声明额外的 owner、消息时间或 JSONB 查询索引。外键保证归属对象存在，不代替 owner 授权，也不会自动为外键列建立额外索引。这里只记录现状，不提前增加索引或新表。
@@ -358,6 +370,8 @@ pending 标记只保存推荐范围，不保存要推荐什么：卡片请求从
 | [0013_trip_preference_pace.sql](../drizzle/0013_trip_preference_pace.sql) | 1.2017：新 enum `trip_preference_pace`（packed、relaxed），`trip_preferences` 加可空列 `pace` 和 CHECK 约束 `trip_preferences_pace_kind_check`；已有行为空，不需补数据 |
 | [0012_plan_run_suspended.sql](../drizzle/0012_plan_run_suspended.sql) | `plan_run_status` 加 `suspended`（在 `succeeded` 之前） |
 | [0015_catalog_embedding_1024.sql](../drizzle/0015_catalog_embedding_1024.sql) | RAG 第 3 步：`catalog_entries.embedding` 改成 `vector(1024)`（当时全为空，不丢数据），加 HNSW 索引 `catalog_entries_embedding_hnsw_idx`（`vector_cosine_ops`） |
+| [0018_sample_trips.sql](../drizzle/0018_sample_trips.sql) | 示范行程表 `sample_trips`（C1，2026-11-29） |
+| [0017_planner_mode.sql](../drizzle/0017_planner_mode.sql) | `plan_runs.planner_mode` 枚举列，默认 `workflow`（P1，2026-11-29） |
 | [0016_trip_preference_workspace.sql](../drizzle/0016_trip_preference_workspace.sql) | 给 `trip_preference_source` 加 `workspace`（U1，2026-11-29） |
 | [0014_catalog_entries.sql](../drizzle/0014_catalog_entries.sql) | RAG 第 1 步：`CREATE EXTENSION IF NOT EXISTS pg_trgm` 和 `vector`（手动加在 drizzle-kit 生成的语句前面，新库也能直接迁移；需要能建扩展的用户），创建 catalog_entries、两个 CHECK、(prefecture, kind) 索引和 name / aliases_text 的 GIN 三元组索引 |
 
