@@ -1089,6 +1089,47 @@ search is not wired at all: the transport agent is not run for it, and a leg bou
 choice reads "没有开启火车查询" / "没有开启航班查询" (`trainsMissing` / `flightsMissing: "off"`) instead
 of "couldn't be looked up just now".
 
+### Jev picks the tickets (phase 1, 2026-11-29)
+
+Agreed with merlin: Kimi keeps the work that needs tools and words (the transport agent's
+searches), and a typed-decision model, Jev, takes the one step that is a choice among fixed
+options, the ticket pick. It is off by default (`DECISION_PROVIDER=kimi`); `bocha-jev` uses
+Bocha's `bocha-jev-v1` with the Bocha key (one probe 2026-11-29: HTTP 200 in 5.7 s through this
+Mac's proxy, the daytime flight at 0.91 for "not rushed, daytime arrival"), `typesafe` the original
+with its own key and address; both speak POST `/v1/systemone`
+([jev-client](../platform/decision/jev-client.ts), no SDK, no retry, 8 s deadline, 1000 calls a day).
+
+1. The agent searches as before. Code then builds each leg's candidates
+   ([ticket-decision](../domain/plan/ticket-decision.ts)) exactly as the existing checks accept
+   them: only the traveller's kind on a bound leg when one was found, both kinds on an askable leg, a
+   drive only between cities on an unbound leg, at most 8 trains, 8 flights and 6 flight-then-train
+   journeys, as Kimi's pick sees. Every number is code's: times, fares, minutes and yuan more than
+   the quickest and the cheapest, and between cities whether it arrives by 16:00.
+2. One request for all legs: a `choice` per leg with two or more candidates (a single candidate is
+   code's pick and asks nothing), and on an askable leg a `noul`, "do the preferences already say
+   they would rather take the train?". Code's must-ask rule runs first: when no preference mentions
+   trains or flying, the question is asked anyway and Jev is not asked about it.
+3. Code reads the answers. A pick at or above `JEV_PICK_MIN_CONFIDENCE` (0.7) is kept, with a reason
+   code writes from the candidate's own fields ("MU5800 09:40 起飞，11:05 到，1 小时 25 分，¥880").
+   The `noul` at or above the band's top (0.65) means no question, at or below its bottom (0.35) a
+   question; the traveller's trade-off goes to the existing question card.
+4. Jev being unsure is not the traveller's question: a pick below the threshold, an answer naming no
+   candidate, a `noul` inside the band, a timeout, a refusal or the daily limit all send the whole
+   pick to Kimi's `transport_pick`, as before, with the reason kept. If that fails too, code picks.
+5. The picks have the shape of Kimi's, so `applyTransport` checks them the same way and the pause
+   keeps them in the snapshot: an answer is applied to the same findings with no new search, and
+   "you decide" takes Jev's pick.
+6. Every run logs `transport.decision`: who picked (`bocha-jev`, `typesafe`, `kimi`, `code`), the
+   time, the fallback reason, the lowest probability used and Jev's tokens (free for now). The
+   outcome carries the same trace for the evaluation.
+
+"Facts are missing, search again" is not one of Jev's answers: the search statuses already say
+what was not found, and the card says so. Measured cost: the pick is one step of about 14 s in a
+4–6 minute plan, so the plan will not get noticeably faster; the value is the comparison and a
+decision port phase 2 (spot scores, route choice) can reuse. Not yet evaluated: the frozen-sample
+comparison (Kimi, a quickest-first rule, Jev with Kimi fallback) comes next, and its numbers decide
+the thresholds and whether to turn it on.
+
 ### Evaluation (1.2014)
 
 [scripts/eval-plan.ts](../../scripts/eval-plan.ts) runs the cases in

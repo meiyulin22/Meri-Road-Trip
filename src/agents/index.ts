@@ -23,6 +23,7 @@ import { createOpenMeteoForecast } from "@/platform/weather/open-meteo";
 import { createKimiSearchProFromEnvironment, type KimiSearchPro } from "@/platform/search/kimi-search-pro";
 import { createRollingGoHotels, hotelEnabled, rollinggoTools, sharedHotelBudget, type RollingGoHotels } from "@/platform/hotel/rollinggo";
 import type { WeatherForecast } from "@/platform/weather/weather-forecast";
+import { type TicketDecider, ticketDeciderFrom } from "@/platform/decision/decision-from-environment";
 import { createVariflightHubs, createVariflightSearch, flightEnabled, type FlightSearch, sharedFlightBudget, variflightTools, variflightTrainTools } from "@/platform/flight/variflight";
 
 import { rankCityPreferencesFromEnvironment, readCityCatalogFromEnvironment } from "@/platform/catalog/catalog-source";
@@ -45,6 +46,8 @@ let rail: ReturnType<typeof create12306Rail> | null = null;
 let variflightRail: ReturnType<typeof createVariflightRail> | null = null;
 let flights: ReturnType<typeof createVariflightSearch> | null = null;
 let flightHubs: ReturnType<typeof createVariflightHubs> | null = null;
+/** Read once per server process, like the other providers: a change in .env.local takes effect on restart. */
+let tickets: { decider: TicketDecider | null } | null = null;
 let planSearch: PlanSearch | null = null;
 let photos: ReturnType<typeof createPlacePhotoProvider> | null = null;
 
@@ -132,6 +135,8 @@ export function planGenerationDependencies(
         }))(search),
       } : {}),
       model: createMoonshotChatModelFromEnvironment,
+      // Jev picks the tickets only with DECISION_PROVIDER=bocha-jev or typesafe; Kimi otherwise and as its fallback (2026-11-29).
+      ...((tickets ??= { decider: ticketDeciderFrom() }).decider ? { tickets: tickets.decider } : {}),
     },
     // The local catalog and photos already downloaded: no remote photo service is asked.
     findImage: (subject) => findPlaceImage(subject, photos ??= createPlacePhotoProvider()),

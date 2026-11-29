@@ -13,6 +13,9 @@ import type {
 import { type AskedLeg, longTrainMinutes, mentionsTravelMode, type TransportAnswer, transportQuestion } from "@/domain/plan/transport-question";
 import { type FlightAnswer, type FlightSearch, type HubAnswer, variflightFen, yuan } from "@/platform/flight/variflight";
 import type { createMoonshotChatModelFromEnvironment } from "@/platform/llm/moonshot-chat-model";
+import type { DecisionProvider } from "@/domain/decision/typed-decision";
+import { readTicketAnswers, type TicketLeg, ticketRequest } from "@/domain/plan/ticket-decision";
+import type { TicketDecider } from "@/platform/decision/decision-from-environment";
 import { logger } from "@/platform/observability/logger";
 import { providerLimits } from "@/platform/provider-limits";
 import type { RailAnswer, TrainSearch } from "@/platform/rail/rail-12306";
@@ -43,6 +46,23 @@ export type TransportDependencies = {
   /** Where VariFlight's connections change (1.2113), for when the agent's own hub does not join. */
   readonly flightHubs?: (search: FlightSearch) => Promise<HubAnswer>;
   readonly model: typeof createMoonshotChatModelFromEnvironment;
+  /**
+   * Jev picks the tickets when DECISION_PROVIDER turns it on (2026-11-29); Kimi still searches, and
+   * Kimi's pick runs whenever Jev is off, unsure, or fails.
+   */
+  readonly tickets?: TicketDecider;
+};
+
+/** Who picked the tickets of one run, and why Kimi did when Jev was asked first. */
+export type TicketDecisionTrace = {
+  readonly engine: "kimi" | DecisionProvider | "code" | "none";
+  readonly durationMs: number;
+  /** Why Jev's answer was not used: a decision failure or a reason from readTicketAnswers. */
+  readonly fallback: string | null;
+  /** The lowest probability among Jev's picks, when they were used. */
+  readonly lowestConfidence: number | null;
+  /** Jev's tokens; free for now and not in `usage`, which counts Kimi's. */
+  readonly jevInputTokens: number;
 };
 
 export type TransportInput = {
@@ -74,6 +94,7 @@ export type TransportOutcome = {
   readonly usage: { inputTokens: number; outputTokens: number };
   /** The question to pause on, with everything needed to finish without new searches; or null. */
   readonly question: TransportPause | null;
+  readonly decision: TicketDecisionTrace;
 };
 
 /** What the transport agent's pick said for one leg, before code checks it. */
@@ -301,12 +322,13 @@ export async function planTransport(
   onProgress: TransportProgress = () => {},
 ): Promise<TransportOutcome> {
   const base = switchedOff(legs, input, deps);
-  const { findings, searches, flightSearches, variflightFen: spent, usage } = await findTransport(base, input, deps, onProgress);
+  const { findings, searches, flightSearches, variflightFen: spent, usage, decision } = await findTransport(base, input, deps, onProgress);
   const question = input.allowQuestion ? transportQuestionFor(findings, input.preferences, input.locale) : null;
   return {
     legs: applyTransport(base, findings, input.locale, null),
     searches, flightSearches, variflightFen: spent, usage,
     question: question && { ...question, legs: base, findings },
+    decision,
   };
 }
 
@@ -331,7 +353,9 @@ async function findTransport(
   input: TransportInput,
   deps: TransportDependencies,
   onProgress: TransportProgress,
-): Promise<{ findings: TransportFindings; searches: number; flightSearches: number; variflightFen: number; usage: TransportOutcome["usage"] }> {
+): Promise<{
+  findings: TransportFindings; searches: number; flightSearches: number; variflightFen: number; usage: TransportOutcome["usage"]; decision: TicketDecisionTrace;
+}> {
   const usage = { inputTokens: 0, outputTokens: 0 };
   const countUsage = (call: { inputTokens?: number; outputTokens?: number } | undefined) => {
     usage.inputTokens += call?.inputTokens ?? 0;
@@ -342,7 +366,7 @@ async function findTransport(
   const units = transportUnits(legs, input)
     .map((unit) => ({ ...unit, trains: unit.trains && Boolean(searchTrains), trainFallback: unit.trainFallback && Boolean(searchTrains) }))
     .filter((unit) => unit.trains || unit.trainFallback || ((unit.flights || unit.comparison) && deps.searchFlights));
-  if (units.length === 0) return { findings: { legs: [] }, searches: 0, flightSearches: 0, variflightFen: 0, usage };
+  if (units.length === 0) return { findings: { legs: [] }, searches: 0, flightSearches: 0, variflightFen: 0, usage, decision: noDecision };
 
   const found = new Map<number, { trains: LegTrains | null; answers: RailAnswer[] }>();
   const flown = new Map<number, { flights: LegFlights | null; answers: FlightAnswer[] }>();
@@ -688,7 +712,28 @@ async function findTransport(
   };
   let picks: LegPick[] = [];
   const searched = units.filter(({ index }) => found.get(index)?.trains || flown.get(index)?.flights || mixed.has(index));
-  if (model && searched.length > 0) {
+  const startedAt = performance.now();
+  let jevTried: { provider: DecisionProvider; fallback: string; inputTokens: number } | null = null;
+  let decision: TicketDecisionTrace = noDecision;
+  if (deps.tickets && searched.length > 0) {
+    const ticketLegs: TicketLeg[] = units.map((unit, at) => ({
+      at, kind: unit.leg.kind, from: unit.fromCity, to: unit.toCity, date: unit.date,
+      departureHours: legList[at].departureHours, driveMinutes: legList[at].driveMinutes,
+      boundTo: unit.trainBound ? "train" : unit.flightBound ? "flight" : null,
+      askable: askable(unit),
+      trains: found.get(unit.index)?.trains?.options ?? [],
+      flights: flown.get(unit.index)?.flights?.options ?? [],
+      airRail: mixed.get(unit.index)?.options ?? [],
+    }));
+    const jev = await pickWithJev(deps.tickets, ticketLegs, input);
+    if (jev.ok) {
+      picks = [...jev.picks];
+      decision = { engine: jev.engine, durationMs: Math.round(performance.now() - startedAt), fallback: null, lowestConfidence: jev.lowestConfidence, jevInputTokens: jev.inputTokens };
+    } else {
+      jevTried = { provider: deps.tickets.client.provider, fallback: jev.fallback, inputTokens: jev.inputTokens };
+    }
+  }
+  if (model && searched.length > 0 && decision.engine === "none") {
     try {
       const { output, usage: pickUsage } = await generateText({
         model,
@@ -726,9 +771,16 @@ async function findTransport(
       });
       countUsage(pickUsage);
       picks = output.legs;
+      decision = { engine: "kimi", durationMs: Math.round(performance.now() - startedAt), fallback: jevTried?.fallback ?? null, lowestConfidence: null, jevInputTokens: jevTried?.inputTokens ?? 0 };
     } catch (error) {
       logger.warn({ error: error instanceof Error ? error.name : "unknown" }, "Transport pick failed; code picks");
     }
+  }
+  if (decision.engine === "none" && searched.length > 0) {
+    decision = { engine: "code", durationMs: Math.round(performance.now() - startedAt), fallback: jevTried?.fallback ?? null, lowestConfidence: null, jevInputTokens: jevTried?.inputTokens ?? 0 };
+  }
+  if (searched.length > 0) {
+    logger.info({ event: "transport.decision", ...decision, legs: searched.length, jev: jevTried?.provider ?? deps.tickets?.client.provider ?? null }, "Transport tickets picked");
   }
 
   const findings: TransportFindings = {
@@ -743,7 +795,36 @@ async function findTransport(
       pick: picks.find(({ leg }) => leg === at) ?? null,
     })),
   };
-  return { findings, searches, flightSearches, variflightFen: spentFen, usage };
+  return { findings, searches, flightSearches, variflightFen: spentFen, usage, decision };
+}
+
+const noDecision: TicketDecisionTrace = { engine: "none", durationMs: 0, fallback: null, lowestConfidence: null, jevInputTokens: 0 };
+
+type JevPick =
+  | { readonly ok: true; readonly engine: DecisionProvider; readonly picks: readonly LegPick[]; readonly lowestConfidence: number | null; readonly inputTokens: number }
+  | { readonly ok: false; readonly fallback: string; readonly inputTokens: number };
+
+/**
+ * Jev's picks for the legs found (phase 1): code's must-ask rule first, then one request; any doubt
+ * or failure is returned as the fallback reason, and the caller asks Kimi as before.
+ */
+async function pickWithJev(decider: TicketDecider, legs: readonly TicketLeg[], input: TransportInput): Promise<JevPick> {
+  const mustAsk = !mentionsTravelMode(input.preferences);
+  const request = ticketRequest(legs, input.preferences, input.locale, mustAsk);
+  let inputTokens = 0;
+  if (Object.keys(request.questions).length > 0) {
+    const result = await decider.client.decide(request.state, request.questions);
+    if (!result.ok) return { ok: false, fallback: result.reason, inputTokens };
+    inputTokens = result.inputTokens;
+    const read = readTicketAnswers(legs, request, result.answers, decider.thresholds, mustAsk);
+    if (!read.ok) return { ok: false, fallback: read.reason, inputTokens };
+    return { ok: true, engine: decider.client.provider, picks: read.picks, lowestConfidence: read.lowestConfidence, inputTokens };
+  }
+  // Every leg had one candidate or none: nothing to ask, code's picks stand.
+  const read = readTicketAnswers(legs, request, new Map(), decider.thresholds, mustAsk);
+  return read.ok
+    ? { ok: true, engine: decider.client.provider, picks: read.picks, lowestConfidence: null, inputTokens }
+    : { ok: false, fallback: read.reason, inputTokens };
 }
 
 /**

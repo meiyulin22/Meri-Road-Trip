@@ -38,6 +38,8 @@ export type ProviderLimits = {
   readonly rollinggoCallsPerDay: number;
   /** EMBEDDING_MAX_CALLS_PER_DAY: 百炼 embedding requests (up to 20 texts each) a Beijing day; a full catalog embed is about 115. Default 500 (RAG step 3). */
   readonly embeddingCallsPerDay: number;
+  /** JEV_MAX_CALLS_PER_DAY: Jev decision requests a Beijing day, all plans together; past it Kimi decides. Default 1000 (merlin, 2026-11-29). */
+  readonly jevCallsPerDay: number;
 };
 
 export const defaultProviderLimits: ProviderLimits = {
@@ -57,6 +59,7 @@ export const defaultProviderLimits: ProviderLimits = {
   metNorwayCallsPerDay: 1_000,
   rollinggoCallsPerDay: 300,
   embeddingCallsPerDay: 500,
+  jevCallsPerDay: 1_000,
 };
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -92,6 +95,7 @@ export function providerLimitsFrom(env: Environment): ProviderLimits {
     metNorwayCallsPerDay: positive(env, "MET_NORWAY_MAX_CALLS_PER_DAY", defaultProviderLimits.metNorwayCallsPerDay, 1, true),
     rollinggoCallsPerDay: positive(env, "ROLLINGGO_MAX_CALLS_PER_DAY", defaultProviderLimits.rollinggoCallsPerDay, 1, true),
     embeddingCallsPerDay: positive(env, "EMBEDDING_MAX_CALLS_PER_DAY", defaultProviderLimits.embeddingCallsPerDay, 1, true),
+    jevCallsPerDay: positive(env, "JEV_MAX_CALLS_PER_DAY", defaultProviderLimits.jevCallsPerDay, 1, true),
   };
 }
 

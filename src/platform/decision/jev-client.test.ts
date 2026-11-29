@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { DecisionQuestion } from "@/domain/decision/typed-decision";
+import { createDailyBudget } from "@/platform/http/daily-budget";
+
+import { createJevClient } from "./jev-client";
+
+const questions: Record<string, DecisionQuestion> = {
+  pick: { type: "choice", instructions: "选一个", criteria: { a: { mode: "火车" }, b: { mode: "飞机" } } },
+  ask: { type: "noul", instructions: "要问吗？" },
+};
+
+const answered = {
+  model: "bocha-jev-v1",
+  answers: {
+    pick: { type: "choice", choice: "b", probabilities: { a: 0.1, b: 0.9 }, confidence: 0.9 },
+    ask: { type: "noul", noul: 0.2 },
+  },
+  usage: { input_tokens: 321, output_tokens: 0 },
+};
+
+function client(respond: (url: string, init: RequestInit) => Response | Promise<Response>, budget: null | ReturnType<typeof createDailyBudget> = null) {
+  const sent: { url: string; init: RequestInit }[] = [];
+  const jev = createJevClient({
+    provider: "bocha-jev", baseUrl: "https://jev.test/", apiKey: "sk-test", model: "bocha-jev-v1", budget,
+    fetcher: async (url, init) => {
+      sent.push({ url: String(url), init: init ?? {} });
+      return respond(String(url), init ?? {});
+    },
+  });
+  return { jev, sent };
+}
+
+test("one POST to /v1/systemone with the key in the header; answers and tokens come back", async () => {
+  const { jev, sent } = client(() => Response.json(answered));
+  const result = await jev.decide({ preferences: ["想白天到"] }, questions);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.inputTokens, 321);
+  assert.deepEqual(result.answers.get("pick"), answered.answers.pick);
+  assert.deepEqual(result.answers.get("ask"), { type: "noul", noul: 0.2 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, "https://jev.test/v1/systemone");
+  assert.equal((sent[0].init.headers as Record<string, string>).Authorization, "Bearer sk-test");
+  assert.deepEqual(JSON.parse(String(sent[0].init.body)), { model: "bocha-jev-v1", state: { preferences: ["想白天到"] }, questions });
+});
+
+test("an answer that names no candidate, misses a question or has the wrong type is invalid", async () => {
+  const unknownChoice = { ...answered, answers: { ...answered.answers, pick: { ...answered.answers.pick, choice: "c" } } };
+  const missing = { ...answered, answers: { pick: answered.answers.pick } };
+  const wrongType = { ...answered, answers: { ...answered.answers, ask: answered.answers.pick } };
+  for (const body of [unknownChoice, missing, wrongType, { nothing: true }]) {
+    const { jev } = client(() => Response.json(body));
+    assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "invalid_response" });
+  }
+  const { jev } = client(() => new Response("not json", { status: 200 }));
+  assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "invalid_response" });
+});
+
+test("a refusal is not retried: rate limits and busy answers say so, others are HTTP errors", async () => {
+  for (const status of [429, 503, 529]) {
+    const { jev, sent } = client(() => new Response("busy", { status }));
+    assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "rate_limited", status });
+    assert.equal(sent.length, 1);
+  }
+  const { jev } = client(() => new Response(JSON.stringify({ detail: "invalid API key" }), { status: 401 }));
+  assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "http_error", status: 401 });
+});
+
+test("a timeout and a network failure are told apart", async () => {
+  const slow = createJevClient({
+    provider: "bocha-jev", baseUrl: "https://jev.test", apiKey: "k", model: "m", budget: null, timeoutMs: 10,
+    fetcher: (_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }),
+  });
+  assert.deepEqual(await slow.decide({}, questions), { ok: false, reason: "timeout" });
+  const { jev } = client(() => { throw new TypeError("fetch failed"); });
+  assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "network_error" });
+});
+
+test("past the daily limit nothing is sent", async () => {
+  const budget = createDailyBudget({ intervalMs: 0, dailyUnits: 1, pauseMs: 0 }, {
+    file: null, gate: { run: (task) => task(), pause: () => {} }, label: { provider: "Jev", units: (count) => `${count}` },
+  });
+  const { jev, sent } = client(() => Response.json(answered), budget);
+  assert.equal((await jev.decide({}, questions)).ok, true);
+  assert.deepEqual(await jev.decide({}, questions), { ok: false, reason: "daily_limit" });
+  assert.equal(sent.length, 1);
+});

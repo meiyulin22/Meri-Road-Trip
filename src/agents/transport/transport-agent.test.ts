@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { DecisionQuestion, DecisionResult } from "@/domain/decision/typed-decision";
+import { defaultTicketThresholds } from "@/domain/plan/ticket-decision";
 import type { TrainOption, TransferLeg } from "@/domain/plan/transfer-legs";
 import { createMoonshotChatModel } from "@/platform/llm/moonshot-chat-model";
 import type { RailAnswer, TrainSearch } from "@/platform/rail/rail-12306";
@@ -576,4 +578,93 @@ test("the agent may pick the flight-then-train journey over a long train", async
     reason: "飞到景德镇换高铁，5 小时到", by: "agent" });
   // The 15-hour train is still listed for comparison.
   assert.equal(outcome.legs[0].trains?.options[0]?.code, "K1");
+});
+
+/** A Jev that answers with `answer` for the questions it is sent, and records them. */
+function fakeJev(answer: (questions: Readonly<Record<string, DecisionQuestion>>) => DecisionResult) {
+  const sent: Readonly<Record<string, DecisionQuestion>>[] = [];
+  return {
+    sent,
+    tickets: {
+      client: { provider: "bocha-jev" as const, model: "test", decide: async (_state: unknown, questions: Readonly<Record<string, DecisionQuestion>>) => {
+        sent.push(questions);
+        return answer(questions);
+      } },
+      thresholds: defaultTicketThresholds,
+    },
+  };
+}
+const jevSays = (pickId: string, confidence: number, keepTrain: Record<string, number>) => (questions: Readonly<Record<string, DecisionQuestion>>): DecisionResult => ({
+  ok: true,
+  inputTokens: 900,
+  answers: new Map(Object.keys(questions).map((id) => [id, id.endsWith("_keep_train")
+    ? { type: "noul" as const, noul: keepTrain[id] ?? 0.5 }
+    : { type: "choice" as const, choice: pickId, probabilities: { [pickId]: confidence }, confidence }])),
+});
+
+test("with Jev on, Jev picks and Kimi's pick is not called; the preferences settle the train, so nothing is asked (2026-11-29)", async () => {
+  const prompts: string[] = [];
+  const jev = fakeJev(jevSays("f1", 0.9, { leg0_keep_train: 0.9, leg1_keep_train: 0.9 }));
+  const outcome = await planTransport(ends, input({ allowQuestion: true, preferences: ["想坐一次卧铺"] }), {
+    ...providers(), model: fakeModelSteps(searchBoth, pickFlights(true), prompts), tickets: jev.tickets,
+  });
+  assert.equal(prompts.length, 0);
+  assert.equal(jev.sent.length, 1);
+  assert.deepEqual(Object.keys(jev.sent[0]), ["leg0", "leg0_keep_train", "leg1", "leg1_keep_train"]);
+  assert.equal(outcome.question, null);
+  assert.deepEqual({ engine: outcome.decision.engine, fallback: outcome.decision.fallback, confidence: outcome.decision.lowestConfidence, tokens: outcome.decision.jevInputTokens },
+    { engine: "bocha-jev", fallback: null, confidence: 0.9, tokens: 900 });
+  // The traveller chose the train and was not asked: code keeps it, as with Kimi's pick.
+  assert.equal(outcome.legs[0].recommendation?.mode, "train");
+});
+
+test("Jev's trade-off becomes the question card; the answer is applied to the same findings, and 'you decide' takes Jev's pick", async () => {
+  const jev = fakeJev(jevSays("f1", 0.9, { leg0_keep_train: 0.1, leg1_keep_train: 0.9 }));
+  const outcome = await planTransport(ends, input({ allowQuestion: true, preferences: ["想坐一次卧铺"] }), {
+    ...providers(), model: fakeModelSteps(searchBoth, pickFlights(false)), tickets: jev.tickets,
+  });
+  const pause = outcome.question;
+  assert.ok(pause);
+  assert.deepEqual(pause.askedLegs, [0]);
+  const auto = applyTransport(ends, pause.findings, "zh", { legs: pause.askedLegs, choice: "auto" })[0].recommendation;
+  assert.deepEqual(auto, { mode: "flight", trainCode: null, flightNo: "9C6733", reason: "9C6733 09:30 起飞，13:45 到，4 小时 15 分，¥460", by: "agent" });
+  const kept = applyTransport(ends, pause.findings, "zh", { legs: pause.askedLegs, choice: "train" })[0].recommendation;
+  assert.equal(kept?.trainCode, "Z162");
+});
+
+test("Jev failing, unsure or uncertain about asking falls back to Kimi's pick, and the reason is kept", async () => {
+  const cases: [string, (questions: Readonly<Record<string, DecisionQuestion>>) => DecisionResult][] = [
+    ["timeout", () => ({ ok: false, reason: "timeout" })],
+    ["low_confidence", jevSays("f1", 0.4, { leg0_keep_train: 0.9, leg1_keep_train: 0.9 })],
+    ["ask_uncertain", jevSays("f1", 0.9, { leg0_keep_train: 0.5, leg1_keep_train: 0.9 })],
+    ["invalid_answer", jevSays("nope", 0.99, { leg0_keep_train: 0.9, leg1_keep_train: 0.9 })],
+  ];
+  for (const [reason, answer] of cases) {
+    const prompts: string[] = [];
+    const outcome = await planTransport(ends, input({ allowQuestion: true, preferences: ["想坐一次卧铺"] }), {
+      ...providers(), model: fakeModelSteps(searchBoth, pickFlights(false), prompts), tickets: fakeJev(answer).tickets,
+    });
+    assert.equal(prompts.length, 1, reason);
+    assert.equal(outcome.decision.engine, "kimi", reason);
+    assert.equal(outcome.decision.fallback, reason);
+    // Kimi's pick said no question, as without Jev.
+    assert.equal(outcome.question, null, reason);
+  }
+});
+
+test("with no preference about trains or flying, code's must-ask rule holds whatever Jev says, and Jev is not asked about it", async () => {
+  const jev = fakeJev(jevSays("t1", 0.95, {}));
+  const outcome = await planTransport(ends, input({ allowQuestion: true }), { ...providers(), model: fakeModelSteps(searchBoth, pickFlights(false)), tickets: jev.tickets });
+  assert.deepEqual(Object.keys(jev.sent[0]), ["leg0", "leg1"]);
+  assert.deepEqual(outcome.question?.askedLegs, [0, 1]);
+});
+
+test("Jev refused and Kimi's pick failing: code picks the quickest, and the trace says so", async () => {
+  // The pick answer is not JSON the schema accepts, so Kimi's pick call fails.
+  const failingPick = fakeModelSteps(searchBoth, "not a pick");
+  const outcome = await planTransport(ends, input({ allowQuestion: true, preferences: ["想坐一次卧铺"] }), {
+    ...providers(), model: failingPick, tickets: fakeJev(() => ({ ok: false, reason: "rate_limited", status: 429 })).tickets,
+  });
+  assert.deepEqual([outcome.decision.engine, outcome.decision.fallback], ["code", "rate_limited"]);
+  assert.equal(outcome.legs[0].recommendation?.by, "code");
 });
