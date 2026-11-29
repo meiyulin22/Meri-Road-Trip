@@ -6,6 +6,7 @@ import { TripStateNotFoundError } from "@/capabilities/journey/journey-errors";
 import {
   maxActivePreferences,
   maxPreferenceQuoteLength,
+  paceDirections,
   preferenceKinds,
   samePreferenceQuote,
   toPlanPreference,
@@ -36,7 +37,9 @@ const addSchema = z.strictObject({
   text: z.string().trim().min(1).max(maxPreferenceQuoteLength),
   kind: z.enum(preferenceKinds).optional(),
   source: z.enum(["plan_page", "workspace"]).optional(),
-});
+  /** A pace suggestion's direction (「节奏轻松」 → relaxed), so it lightens the days as a written one would. */
+  pace: z.enum(paceDirections).optional(),
+}).refine(({ kind, pace }) => pace === undefined || kind === "pace", "Only a pace preference has a direction");
 
 function noStore(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -85,7 +88,7 @@ export function handlePreferencesPost(
   return owned(tripId, ownerGuestId, dependencies, async () => {
     const parsed = addSchema.safeParse(body);
     if (!parsed.success) return failure(400, "invalid_preference", "A preference needs a short sentence.");
-    const { text, kind, source = "plan_page" } = parsed.data;
+    const { text, kind, source = "plan_page", pace } = parsed.data;
 
     const active = (await dependencies.listPreferences(tripId)).filter(({ status }) => status === "active");
     const same = active.find(({ quote }) => samePreferenceQuote(quote, text));
@@ -93,7 +96,7 @@ export function handlePreferencesPost(
     if (active.length >= maxActivePreferences) return failure(409, "too_many_preferences", "This trip already remembers many preferences.");
 
     // A suggestion picked from the list knows its kind but not a direction; a written sentence gets both.
-    const labelled = kind ? { label: text, kind, pace: null } : await dependencies.labelPreference(text, randomUUID());
+    const labelled = kind ? { label: text, kind, pace: pace ?? null } : await dependencies.labelPreference(text, randomUUID());
     const preference: TripPreference = {
       id: dependencies.newId(), tripId, label: labelled.label, kind: labelled.kind, pace: labelled.pace, quote: text,
       source, messageId: null, status: "active", createdAt: dependencies.now().toISOString(),

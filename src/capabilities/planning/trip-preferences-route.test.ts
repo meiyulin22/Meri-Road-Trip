@@ -110,3 +110,16 @@ test("a preference added in the Workspace keeps that source; without one it is t
   assert.deepEqual(created.map(({ source }) => source), ["workspace", "plan_page"]);
   assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "x", source: "question" }, deps)).status, 400);
 });
+
+test("a pace suggestion may carry its direction; another kind may not", async () => {
+  const created: { kind: string; pace: string | null }[] = [];
+  const deps = {
+    loadJourney: async () => ({}), listPreferences: async () => [],
+    create: async (preference: { kind: string; pace: string | null }) => { created.push(preference); },
+    remove: async () => true, labelPreference: async () => ({ label: "x", kind: "other" as const, pace: null }),
+    now: () => new Date("2026-11-29T08:00:00.000Z"), newId: () => "id",
+  } as unknown as Parameters<typeof handlePreferencesPost>[3];
+  assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "节奏轻松", kind: "pace", pace: "relaxed", source: "workspace" }, deps)).status, 201);
+  assert.deepEqual(created.map(({ kind, pace }) => [kind, pace]), [["pace", "relaxed"]]);
+  assert.equal((await handlePreferencesPost("trip-id", "owner-id", { text: "不吃辣", kind: "diet", pace: "relaxed" }, deps)).status, 400);
+});

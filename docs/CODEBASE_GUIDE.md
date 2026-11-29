@@ -44,6 +44,7 @@
 | `src/components/i18n/` | 界面文字的中英字典和把当前语言交给客户端组件的 Provider | 表现层 |
 | `src/components/companion/` | 小熊：一句话规则、行为规则、精灵图播放器和帧清单 | Companion 表现层 |
 | `src/components/trip-workspace/` | 聊天、右侧字段编辑、目的地卡、状态同步、准备度按钮 | Workspace 表现层 |
+| `src/components/preferences/` | Workspace 和计划页共用的「Meri 记得」（U1）：组件、样式和建议清单 | 表现层 |
 | `src/components/ui/` | 已使用的基础 UI：动画 Popover、动画复选框、像素标题、骨架占位块 | UI 基础组件 |
 | `src/domain/` | 数据类型、校验、状态变换、纯业务规则，无网络/数据库 IO | 领域层（domain layer），回答“什么是合法业务状态” |
 | `src/domain/trip/` | Trip 身份、访客归属、生命周期及错误 | Journey 根实体 |
@@ -279,7 +280,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/meri-shell/recent-journeys-model.ts](../src/components/meri-shell/recent-journeys-model.ts) | 表现层 | 纯前端规则：最近列表、可见数量、首尾循环的下一索引及点击导航边界。 |
 | [src/components/meri-shell/recent-journeys.module.css](../src/components/meri-shell/recent-journeys.module.css) | 表现层 | 最近旅程卡片、轮播箭头及操作样式；局部圆角与透明遮罩柔化两侧卡片及视口切口，中央卡片保持清晰。 |
 | [src/components/meri-shell/recent-journeys.tsx](../src/components/meri-shell/recent-journeys.tsx) | 表现层 | 最近旅程 React 组件，适配 Aceternity Carousel 的居中平移轨道、透视缩放及 Motion 悬停视差；支持循环切换、手势、键盘、导航和删除后的列表更新；有封面照片的卡在插画上叠放该照片。 |
-| [src/components/i18n/messages.ts](../src/components/i18n/messages.ts) | 表现层 | 界面文字中英字典（介绍页与示例照片署名、首页、最近旅程、旅程页面各区域、我的旅程列表），英文定结构、中文类型上必须对应，带参数的句子与日期格式为函数；`photoCredits` 提供照片来源确认弹窗、来源按钮和缩小副本说明。；第 2 步加聊天的「额度用完」「演示暂停」两句 |
+| [src/components/i18n/messages.ts](../src/components/i18n/messages.ts) | 表现层 | 界面文字中英字典（介绍页与示例照片署名、首页、最近旅程、旅程页面各区域、我的旅程列表），英文定结构、中文类型上必须对应，带参数的句子与日期格式为函数；`photoCredits` 提供照片来源确认弹窗、来源按钮和缩小副本说明。；第 2 步加聊天的「额度用完」「演示暂停」两句U1：旅程概览「Meri 记得」的空状态文字。 |
 | [src/components/i18n/locale-context.tsx](../src/components/i18n/locale-context.tsx) | 表现层 | LocaleProvider 与 useLocale/useMessages；Provider 之外默认英文（仅测试中出现）。 |
 
 ### 6.4a 介绍页表现层
@@ -304,7 +305,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/companion/companion.module.css](../src/components/companion/companion.module.css) | 表现层 | 小熊区域在旅程列底部的固定位置、对话气泡和像素化精灵图样式。 |
 | [src/components/companion/meri-world.tsx](../src/components/companion/meri-world.tsx) | 表现层 | 旅程列底部的小熊猫和独立状态气泡，气泡文案来自 companionStatus。 |
 | [src/components/companion/workspace-red-panda.tsx](../src/components/companion/workspace-red-panda.tsx) | 表现层 | 工作区透明视频动作队列、海报衔接、离屏暂停与静态降级。 |
-| [src/components/trip-workspace/conversation-panel.tsx](../src/components/trip-workspace/conversation-panel.tsx) | 表现层 | 聊天主组件：useChat、已保存消息、候选卡、卡片关闭/只读、确认及消息逐字显示；最后一条为 pending 时请求推荐卡片并显示加载/重试；推荐卡还有未查照片时逐条消息请求照片流，收到一张补一张；向外上报 idle/thinking/error 活动供小熊使用。；第 2 步：站点上限时显示额度用完或演示暂停，不显示刷新 |
+| [src/components/trip-workspace/conversation-panel.tsx](../src/components/trip-workspace/conversation-panel.tsx) | 表现层 | 聊天主组件：useChat、已保存消息、候选卡、卡片关闭/只读、确认及消息逐字显示；最后一条为 pending 时请求推荐卡片并显示加载/重试；推荐卡还有未查照片时逐条消息请求照片流，收到一张补一张；向外上报 idle/thinking/error 活动供小熊使用。；第 2 步：站点上限时显示额度用完或演示暂停，不显示刷新U1：目的地和日期定了、没有偏好时，在最新普通回复下加偏好提示，点了把句子开头填进输入框。 |
 | [src/components/trip-workspace/conversation-reveal.test.ts](../src/components/trip-workspace/conversation-reveal.test.ts) | 测试（对应模块边界） | 验证只对已提交文本按字符步进显示，不越界或改写正文。 |
 | [src/components/trip-workspace/conversation-reveal.ts](../src/components/trip-workspace/conversation-reveal.ts) | 表现层 | 已提交助手正文的客户端可见字符数/显示节奏纯函数；不是服务端 token 流。 |
 | [src/components/trip-workspace/destination-choices-card.test.tsx](../src/components/trip-workspace/destination-choices-card.test.tsx) | 测试（对应模块边界） | 验证同市新 spot 可添加、replace 可选已有市、重复 POI 归并及历史/已确认卡禁用。 |
@@ -318,12 +319,14 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/trip-workspace/destination-photos-model.ts](../src/components/trip-workspace/destination-photos-model.ts) | 表现层 | 请求已选地点照片并丢弃不合法项；封面取第一个地点的照片。 |
 | [src/components/trip-workspace/destination-photos-model.test.ts](../src/components/trip-workspace/destination-photos-model.test.ts) | 测试（对应模块边界） | 验证照片请求解析与封面选择。 |
 | [src/components/trip-workspace/destination-recommendation-picker.module.css](../src/components/trip-workspace/destination-recommendation-picker.module.css) | 表现层 | 目的地候选/推荐多选列表的分组、checkbox、确认及状态样式。 |
-| [src/components/trip-workspace/expedition-brief-panel.tsx](../src/components/trip-workspace/expedition-brief-panel.tsx) | 表现层 | Journey overview 字段面板，按出发地、目的地、何时、交通偏好、旅程名称排列；交通一键点选，名称文本编辑。 |
+| [src/components/trip-workspace/expedition-brief-panel.tsx](../src/components/trip-workspace/expedition-brief-panel.tsx) | 表现层 | Journey overview 字段面板，按出发地、目的地、何时、交通偏好、旅程名称排列；交通一键点选，名称文本编辑。U1：最下面加「Meri 记得」（`PreferenceMemory`，来源 `workspace`）。 |
 | [src/components/trip-workspace/field-certainty.tsx](../src/components/trip-workspace/field-certainty.tsx) | 表现层 | 字段把握程度的共享展示：统一 18px 圆形状态（known 实心绿勾、missing 空圈、approximate 琥珀点、ambiguous “!”）、屏幕阅读器文字、把握程度文字（CertaintyLabel）和“大致/待确认”标签，文字取自字典。 |
 | [src/components/trip-workspace/generate-plan-action.tsx](../src/components/trip-workspace/generate-plan-action.tsx) | 表现层 | 唯一的 Generate plan，Halo 式旋转渐变边框按钮，位于聊天下方并始终可见；不可用时保持可聚焦并在悬停/聚焦时说明添加目的地的途径（可打开右侧搜索），准备度通过时交接到真实计划页。2026-11-22 起可以规划时外面多一张卡：「可以开始规划了：目的地」，没有出发日期时加一句补日期会有天气和穿搭。 |
 | [src/components/trip-workspace/missing-field-chips.tsx](../src/components/trip-workspace/missing-field-chips.tsx) | 表现层 | 2026-11-22：Meri 最新一条纯文字回复下面的「还可以告诉 Meri」按钮（何时出发和玩几天、怎么去），点开就地用右侧同样的日期编辑器或交通选项保存；不改模型的回复，有卡片或卡片在路上时不显示。 |
-| [src/components/trip-workspace/missing-fields-model.ts](../src/components/trip-workspace/missing-fields-model.ts) | 表现层模型 | 由代码按 TripState 判断还缺哪几项：出发日期和天数都准确才不算缺，交通偏好没填就算缺。 |
-| [src/components/trip-workspace/missing-fields-model.test.ts](../src/components/trip-workspace/missing-fields-model.test.ts) | 测试 | 只缺什么问什么：只有天数或模糊日期仍算缺日期，填齐后不再显示。 |
+| [src/components/trip-workspace/preference-prompt-chips.tsx](../src/components/trip-workspace/preference-prompt-chips.tsx) | 表现层 | U1：对话里的偏好提示一行（有忌口、同行有老人或小孩、节奏想轻松、最想看什么），点了只开个头。 |
+| [src/components/trip-workspace/preference-prompts-model.ts](../src/components/trip-workspace/preference-prompts-model.ts) | 前端模型 | U1：偏好提示的文字和句子开头（中英文），以及「发过以提示开头的话」的判断。 |
+| [src/components/trip-workspace/missing-fields-model.ts](../src/components/trip-workspace/missing-fields-model.ts) | 表现层模型 | 由代码按 TripState 判断还缺哪几项：出发日期和天数都准确才不算缺，交通偏好没填就算缺。U1：`asksForPreferences`（目的地和日期定了、偏好为 0、列表已读到）。 |
+| [src/components/trip-workspace/missing-fields-model.test.ts](../src/components/trip-workspace/missing-fields-model.test.ts) | 测试 | 只缺什么问什么：只有天数或模糊日期仍算缺日期，填齐后不再显示。U1：偏好提示何时出现、发过以提示开头的话后不再出现。 |
 | [src/components/trip-workspace/journey-globe.tsx](../src/components/trip-workspace/journey-globe.tsx) | 表现层 | 装饰地球：改写自 cult-ui Illustration Globe（MIT）的 SVG 线框半球，节点数随已选地点数变化，无地理含义；减少动态效果时静止；由 journey-orbit 包裹。 |
 | [src/components/trip-workspace/journey-orbit.tsx](../src/components/trip-workspace/journey-orbit.tsx) | 表现层 | 照片环：已选地点照片绕地球旋转，前大后小、前后遮挡，悬停暂停、点击转到正前方、减少动态效果时静止。 |
 | [src/components/trip-workspace/location-editor-model.test.ts](../src/components/trip-workspace/location-editor-model.test.ts) | 测试（对应模块边界） | 验证 query 长度、完整建议解析及已选地点 patch 身份/坐标。 |
@@ -341,7 +344,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/trip-workspace/trip-state-persistence-model.test.ts](../src/components/trip-workspace/trip-state-persistence-model.test.ts) | 测试（对应模块边界） | 验证确定性状态/来源保留、清空字段、目的地拒绝及服务端响应检查。 |
 | [src/components/trip-workspace/trip-state-persistence-model.ts](../src/components/trip-workspace/trip-state-persistence-model.ts) | 表现层 | 普通字段直接编辑的 user patch 与 state PATCH 请求/响应校验，前端拒绝直接 destination 编辑。 |
 | [src/components/trip-workspace/trip-workspace.module.css](../src/components/trip-workspace/trip-workspace.module.css) | 表现层 | Workspace 主布局、字段行、聊天、角色区及移动端样式。 |
-| [src/components/trip-workspace/trip-workspace.tsx](../src/components/trip-workspace/trip-workspace.tsx) | 表现层 | Workspace 客户端容器，协调权威状态、聊天、右侧编辑和界面区域，持有已选地点照片并在目的地变化后重新请求，把“打开目的地搜索”请求从聊天传到右侧，并把聊天活动传给小熊。 |
+| [src/components/trip-workspace/trip-workspace.tsx](../src/components/trip-workspace/trip-workspace.tsx) | 表现层 | Workspace 客户端容器，协调权威状态、聊天、右侧编辑和界面区域，持有已选地点照片并在目的地变化后重新请求，把“打开目的地搜索”请求从聊天传到右侧，并把聊天活动传给小熊。U1：读取并持有这个旅程的偏好，交给旅程概览显示、交给对话判断要不要出偏好提示。 |
 | [src/components/trip-workspace/workspace-chat-transport.test.ts](../src/components/trip-workspace/workspace-chat-transport.test.ts) | 测试（对应模块边界） | 验证实际 JSON 契约、临时/持久化消息 ID、presentation 和成功后状态同步。 |
 | [src/components/trip-workspace/workspace-chat-transport.ts](../src/components/trip-workspace/workspace-chat-transport.ts) | 表现层 | 把完整聊天 JSON 响应适配为 AI SDK ChatTransport 事件，同步已提交 ID 和状态。 |
 | [src/components/trip-workspace/workspace-conversation-model.test.ts](../src/components/trip-workspace/workspace-conversation-model.test.ts) | 测试（对应模块边界） | 验证合法/非法响应、浏览器 fetch 接收者及失败提示，不把未确认发送当已保存。 |
@@ -394,9 +397,12 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/trip-plan/plan-dates-picker.tsx](../src/components/trip-plan/plan-dates-picker.tsx) | 表现层 | 2026-11-21 计划页「补填出发日期」：已知天数选一天、否则选一段，写明会重新生成并锁定，成功后交回新交接 |
 | [src/components/trip-plan/plan-dates-picker.module.css](../src/components/trip-plan/plan-dates-picker.module.css) | 表现层样式 | 补填日期的按钮、日历（Meri 的绿色）和确认区 |
 | [src/components/trip-plan/plan-draft.module.css](../src/components/trip-plan/plan-draft.module.css) | 样式 | 行程草稿的统计胶囊、时段时间轴、锚点、出处展开、提示卡和骨架加载。 |
-| [src/components/trip-plan/plan-memories.tsx](../src/components/trip-plan/plan-memories.tsx) | 表现层 | 「Meri 记得」：交接提取的偏好、用户在计划页添加的偏好和回答计划问题得到的偏好（后者算作已用于本次计划），添加面板复用 PreferenceSheet；新偏好不触发重新规划。 |
-| [src/components/trip-plan/plan-memories.module.css](../src/components/trip-plan/plan-memories.module.css) | 样式 | 偏好卡片、标签和提示。 |
-| [src/components/trip-plan/plan-preferences-model.ts](../src/components/trip-plan/plan-preferences-model.ts) | 表现层模型 | 调用偏好接口读取、添加、删除；常用选项按顺序对应类型。 |
+| [src/components/trip-plan/plan-memories.tsx](../src/components/trip-plan/plan-memories.tsx) | 表现层 | 「Meri 记得」：交接提取的偏好、用户在计划页添加的偏好和回答计划问题得到的偏好（后者算作已用于本次计划），添加面板复用 PreferenceSheet；新偏好不触发重新规划。U1：列表、输入框和建议改用共用的 `PreferenceMemory`，这里只留计划页自己的说明（没抽到、下次调整才用上）。 |
+| [src/components/preferences/preference-memory.tsx](../src/components/preferences/preference-memory.tsx) | 表现层 | U1：「Meri 记得」共用组件（Workspace 和计划页）：已记住的实心标签可删、自由输入框、虚线带 ＋ 的建议（点了才存）；列表由上层持有。 |
+| [src/components/preferences/preference-memory.module.css](../src/components/preferences/preference-memory.module.css) | 表现层样式 | 原 plan-memories.module.css 移来：标签、输入框、说明，加建议的虚线样式；自带两种绿色，Workspace 里也能用。 |
+| [src/components/preferences/preference-suggestions.ts](../src/components/preferences/preference-suggestions.ts) | 前端模型 | U1：建议清单（中英文、类型、节奏方向），去掉已记住的。 |
+| [src/components/preferences/preference-suggestions.test.ts](../src/components/preferences/preference-suggestions.test.ts) | 测试 | 每条有类型、「节奏轻松」带 relaxed、已记住的不再建议。 |
+| [src/components/trip-plan/plan-preferences-model.ts](../src/components/trip-plan/plan-preferences-model.ts) | 表现层模型 | 调用偏好接口读取、添加、删除；常用选项按顺序对应类型。U1：`addPreference` 可以带 `{ kind, pace, source }`。 |
 | [src/components/trip-plan/plan-draft-model.ts](../src/components/trip-plan/plan-draft-model.ts) | 表现层模型 | 调用 plan-runs、回答与 plan 接口并映射错误；SSE 地址（可带 after）和事件解析（只认本次运行）；运行错误码到页面说明；按时段分组和列出有出处的事实。；第 2 步加三种上限失败（`daily_runs`、`daily_quota`、`paid_calls_paused`），不给重试；第 3 步加 `guest_runs`、`address_runs` |
 | [src/components/trip-plan/plan-progress-view.ts](../src/components/trip-plan/plan-progress-view.ts) | 表现层纯函数 | 把进度事件逐条推成页面状态：十个阶段（1.2106 起含查转场）的状态、计时起点、摘要和当前活动（调研按城市各一行，其他阶段只留最新一行），路线、已到的天、景点卡、照片、等待中的问题、等待时长和已回答的问题、结束状态；重复事件不改变状态；路线已定但未到的天；记下每站的核实结果（spot.checked）；1.2117 加每天的穿衣（`day.outfit`） |
 | [src/components/trip-plan/plan-run-activity.tsx](../src/components/trip-plan/plan-run-activity.tsx) | 表现层 | 实时活动流：运行中的阶段转动 ✻、计时，⎿ 显示正在做什么；等待回答时显示「?」和标签、总计时停住；完成的阶段收成 ✓ 一行带数字和用时，调研、定位、路线（含问答）可展开明细；问题卡（选项、「你来定」，1.2018 起还有写自己想法的输入框）；中英文案。；1.2117 加「查 N 处天气」 |

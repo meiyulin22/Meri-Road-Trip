@@ -24,6 +24,8 @@ import {
   requestTripStateUpdate,
 } from "./trip-state-persistence-model";
 import styles from "./trip-workspace.module.css";
+import { PreferenceMemory } from "@/components/preferences/preference-memory";
+import type { PlanPreference } from "@/domain/plan/trip-preference";
 
 type DateFieldName = "startDate" | "endDate" | "duration";
 type TextFieldName = Exclude<TripStateFieldName, "origin" | "destination" | "transportPreference" | DateFieldName>;
@@ -41,12 +43,17 @@ const allBriefFields: readonly BriefRowKey[] = ["origin", "destination", "dates"
 
 export function ExpeditionBriefPanel({
   destinationEditorOpenRequest,
+  onPreferencesChange,
   onTripStateChange,
+  preferences,
   tripId,
   tripState,
 }: {
   readonly destinationEditorOpenRequest: number;
+  readonly onPreferencesChange: (update: (current: readonly PlanPreference[]) => readonly PlanPreference[]) => void;
   readonly onTripStateChange: (state: TripState) => void;
+  /** Null while loading. */
+  readonly preferences: readonly PlanPreference[] | null;
   readonly tripId: string;
   readonly tripState: TripState;
 }) {
@@ -193,6 +200,18 @@ export function ExpeditionBriefPanel({
           />
         ))}
       </dl>
+
+      {/* What Meri remembers (U1): the same list and table as the plan page, carried into Generate plan. */}
+      {preferences ? (
+        <PreferenceMemory
+          tripId={tripId}
+          source="workspace"
+          headingId="workspace-preferences-heading"
+          preferences={preferences}
+          onPreferencesChange={onPreferencesChange}
+          empty={text.preferencesEmpty}
+        />
+      ) : null}
     </aside>
   );
 }

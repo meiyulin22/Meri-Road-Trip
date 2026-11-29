@@ -14,3 +14,12 @@ export function missingTripFields(state: TripState): MissingTripField[] {
   if (state.transportPreference.state === "missing") missing.push("transport");
   return missing;
 }
+
+/**
+ * Whether the chat offers preference prompts under Meri's newest plain reply (U1, 2026-11-29): once
+ * the destination and the dates are settled, while the trip remembers no preference. `remembered`
+ * is null until the list has loaded, so nothing is offered too soon.
+ */
+export function asksForPreferences(state: TripState, remembered: number | null): boolean {
+  return remembered === 0 && state.destination.state === "known" && !missingTripFields(state).includes("dates");
+}

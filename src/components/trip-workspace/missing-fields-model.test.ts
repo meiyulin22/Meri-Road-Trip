@@ -3,7 +3,8 @@ import test from "node:test";
 
 import type { TripState } from "@/domain/trip-state/trip-state";
 
-import { missingTripFields } from "./missing-fields-model";
+import { asksForPreferences, missingTripFields } from "./missing-fields-model";
+import { usedPreferencePrompt } from "./preference-prompts-model";
 
 const empty: TripState = {
   name: { state: "known", value: "上海苏州之旅", source: "system" },
@@ -25,4 +26,21 @@ test("the buttons under a reply ask only for what TripState still lacks", () => 
     duration: { state: "known", value: "3天", source: "user" } };
   assert.deepEqual(missingTripFields(dated), ["transport"]);
   assert.deepEqual(missingTripFields({ ...dated, transportPreference: { state: "known", value: "train", source: "user" } }), []);
+});
+
+test("preference prompts come once the destination and dates are settled, while nothing is remembered (U1)", () => {
+  const dated: TripState = { ...empty, startDate: { state: "known", value: "2026-11-24", source: "user" },
+    duration: { state: "known", value: "3天", source: "user" } };
+  assert.equal(asksForPreferences(dated, 0), true);
+  // Not before the list has loaded, not once one is remembered, not without dates or a destination.
+  assert.equal(asksForPreferences(dated, null), false);
+  assert.equal(asksForPreferences(dated, 1), false);
+  assert.equal(asksForPreferences(empty, 0), false);
+  assert.equal(asksForPreferences({ ...dated, destination: { state: "missing" } }, 0), false);
+});
+
+test("a sentence started from a prompt and sent stops the prompts coming back", () => {
+  assert.equal(usedPreferencePrompt(["去上海三天", "我有忌口：不吃辣"]), true);
+  assert.equal(usedPreferencePrompt(["I don't eat pork"]), true);
+  assert.equal(usedPreferencePrompt(["去上海三天"]), false);
 });

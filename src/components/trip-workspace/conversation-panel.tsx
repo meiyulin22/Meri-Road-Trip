@@ -18,6 +18,9 @@ import { requestPendingRecommendations, selectDestinationRecommendation, streamR
 import { DestinationChoicesCard } from "./destination-choices-card";
 import { GeneratePlanAction } from "./generate-plan-action";
 import { MissingFieldChips } from "./missing-field-chips";
+import { asksForPreferences } from "./missing-fields-model";
+import { PreferencePromptChips } from "./preference-prompt-chips";
+import { usedPreferencePrompt } from "./preference-prompts-model";
 import { formatMessageTimestamp } from "./message-timestamp";
 import { appendPersistedMessageIfAbsent, destinationChoicePresentation, messageCreatedAt, pendingRecommendationPresentation, recommendationIdsAwaitingPhoto, toWorkspaceUIMessages, withRecommendationPhoto } from "./trip-message-ui-adapter";
 import { DestinationMapUnavailableError, DestinationOfferExpiredError, DestinationSelectionCityLimitError, DestinationSelectionFollowUpError, RecommendationsStaleError, WorkspaceLimitError } from "./workspace-conversation-model";
@@ -39,6 +42,7 @@ export function ConversationPanel({
   onChooseDestination,
   onExpandedChange,
   onTripStateChange,
+  preferencesRemembered,
   tripId,
   tripState,
 }: {
@@ -48,12 +52,24 @@ export function ConversationPanel({
   readonly onChooseDestination: () => void;
   readonly onExpandedChange: (expanded: boolean) => void;
   readonly onTripStateChange: (state: TripState) => void;
+  /** How many preferences the trip remembers; null while loading (U1). */
+  readonly preferencesRemembered: number | null;
   readonly tripId: string;
   readonly tripState: TripState;
 }) {
   const text = useMessages();
   const words = text.conversation;
   const [message, setMessage] = useState("");
+  const composer = useRef<HTMLInputElement>(null);
+  const preferencePrompts = (sent: readonly string[]) => asksForPreferences(tripState, preferencesRemembered) && !usedPreferencePrompt(sent);
+  // A prompt starts the traveller's own sentence; they finish and send it (U1).
+  const startSentence = (sentence: string) => {
+    setMessage(sentence);
+    requestAnimationFrame(() => {
+      composer.current?.focus();
+      composer.current?.setSelectionRange(sentence.length, sentence.length);
+    });
+  };
   const selectionInFlight = useRef(false);
   const [selectionPendingMessageId, setSelectionPendingMessageId] = useState<string | null>(null);
   const [selectionErrorMessageId, setSelectionErrorMessageId] = useState<string | null>(null);
@@ -87,6 +103,7 @@ export function ConversationPanel({
     messages: toWorkspaceUIMessages(initialMessages),
     transport: new WorkspaceChatTransport(tripId, handleCommittedTurn),
   });
+  const showPreferencePrompts = preferencePrompts(messages.filter(({ role }) => role === "user").map(messageText));
   const isSubmitting = status === "submitted" || status === "streaming";
   const hasError = status === "error";
   const latestMessage = messages.at(-1);
@@ -350,7 +367,10 @@ export function ConversationPanel({
                     />
                   ) : null}
                   {index === messages.length - 1 && showsMissingFields(conversationMessage) ? (
-                    <MissingFieldChips tripId={tripId} tripState={tripState} onTripStateChange={onTripStateChange} />
+                    <>
+                      <MissingFieldChips tripId={tripId} tripState={tripState} onTripStateChange={onTripStateChange} />
+                      {showPreferencePrompts ? <PreferencePromptChips onStart={startSentence} /> : null}
+                    </>
                   ) : null}
                 </div>
               </article>
@@ -408,7 +428,10 @@ export function ConversationPanel({
             <MessageHeader speaker="Meri" createdAt={latestMessage ? messageCreatedAt(latestMessage) : null} now={localNow} />
             <p>{latestMessage ? messageText(latestMessage) : getConversationOpening(tripState, words)}</p>
             {latestMessage && showsMissingFields(latestMessage) ? (
-              <MissingFieldChips tripId={tripId} tripState={tripState} onTripStateChange={onTripStateChange} />
+              <>
+                <MissingFieldChips tripId={tripId} tripState={tripState} onTripStateChange={onTripStateChange} />
+                {showPreferencePrompts ? <PreferencePromptChips onStart={startSentence} /> : null}
+              </>
             ) : null}
           </div>
         </article>
@@ -437,6 +460,7 @@ export function ConversationPanel({
         <input
           disabled={isSubmitting || hasError || selectionPendingMessageId !== null || cardsLoading}
           id="workspace-message"
+          ref={composer}
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={handleMessageKeyDown}
           placeholder={words.placeholder}

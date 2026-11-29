@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { planPreferenceSchema, type PlanPreference, type PreferenceKind } from "@/domain/plan/trip-preference";
+import { type PaceDirection, planPreferenceSchema, type PlanPreference, type PreferenceKind } from "@/domain/plan/trip-preference";
 
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -14,17 +14,25 @@ export async function listPreferences(tripId: string, fetcher: Fetcher = fetch):
   return z.object({ preferences: z.array(planPreferenceSchema) }).parse(await response.json()).preferences;
 }
 
+/** What a POST may say besides the text: a suggestion's kind and pace, and where it was added (U1). */
+export type AddPreferenceOptions = {
+  readonly kind?: PreferenceKind;
+  readonly pace?: PaceDirection;
+  readonly source?: "plan_page" | "workspace";
+};
+
 export async function addPreference(
   tripId: string,
   text: string,
-  kind: PreferenceKind | undefined,
+  kindOrOptions: PreferenceKind | AddPreferenceOptions | undefined,
   fetcher: Fetcher = fetch,
 ): Promise<PlanPreference> {
+  const options: AddPreferenceOptions = typeof kindOrOptions === "string" ? { kind: kindOrOptions } : kindOrOptions ?? {};
   const response = await fetcher(base(tripId), {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(kind ? { text, kind } : { text }),
+    body: JSON.stringify({ text, ...options }),
   });
   if (!response.ok) throw new Error("Adding a preference failed.");
   return z.object({ preference: planPreferenceSchema }).parse(await response.json()).preference;

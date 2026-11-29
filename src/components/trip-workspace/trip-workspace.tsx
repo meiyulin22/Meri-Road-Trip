@@ -8,6 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ConversationActivity } from "@/components/companion/companion-status-model";
 import { MeriWorld } from "@/components/companion/meri-world";
 import type { SelectedPlaceImage } from "@/capabilities/destination/place-images";
+import { listPreferences } from "@/components/trip-plan/plan-preferences-model";
+import type { PlanPreference } from "@/domain/plan/trip-preference";
 import type { TripMessage } from "@/domain/trip-message/trip-message";
 import type { TripState } from "@/domain/trip-state/trip-state";
 
@@ -77,6 +79,14 @@ export function TripWorkspace({
   const [conversationExpanded, setConversationExpanded] = useState(true);
   const [destinationEditorOpenRequest, setDestinationEditorOpenRequest] = useState(0);
   const [conversationActivity, setConversationActivity] = useState<ConversationActivity>("idle");
+  // What Meri remembers for the trip (U1): shown in the Journey panel, and read by the chat to offer
+  // preference prompts while none is remembered. Null until loaded, so nothing is offered too soon.
+  const [preferences, setPreferences] = useState<readonly PlanPreference[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    listPreferences(tripId).then((saved) => { if (active) setPreferences(saved); }).catch(() => { if (active) setPreferences([]); });
+    return () => { active = false; };
+  }, [tripId]);
   const layoutDebugEnabled = useSyncExternalStore(
     subscribeToStaticClientState,
     getLayoutDebugState,
@@ -100,13 +110,16 @@ export function TripWorkspace({
             onChooseDestination={() => setDestinationEditorOpenRequest((request) => request + 1)}
             onExpandedChange={setConversationExpanded}
             onTripStateChange={setTripState}
+            preferencesRemembered={preferences === null ? null : preferences.length}
             tripId={tripId}
             tripState={tripState}
           />
           <div className={styles.briefColumn}>
             <ExpeditionBriefPanel
               destinationEditorOpenRequest={destinationEditorOpenRequest}
+              onPreferencesChange={(update) => setPreferences((current) => update(current ?? []))}
               onTripStateChange={setTripState}
+              preferences={preferences}
               tripId={tripId}
               tripState={tripState}
             />

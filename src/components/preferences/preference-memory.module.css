@@ -1,5 +1,8 @@
-/* What Meri remembers on the real plan page; chips match the design preview's. */
+/* What Meri remembers, in the Workspace and on the plan page (U1); chips match the design preview's. */
 .memories {
+  /* The plan page's colours; the Workspace has no --green of its own, so they are set here too. */
+  --memory-green: #4f836b;
+  --memory-green-soft: #e3eee4;
   margin-top: 16px;
   padding: 14px 16px;
   border: 1px solid var(--line);
@@ -21,7 +24,7 @@
   padding: 4px 10px;
   border-radius: 9px;
   color: #3d5a51;
-  background: var(--green-soft);
+  background: var(--memory-green-soft);
   font-size: 12px;
   cursor: help;
 }
@@ -38,9 +41,9 @@
   background: transparent;
   cursor: pointer;
 }
-.chips li button:hover { color: var(--ink); background: rgba(255, 255, 255, .6); }
+.chips li button:hover { color: var(--ink, #213e40); background: rgba(255, 255, 255, .6); }
 
-.pending {
+.note {
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -49,7 +52,7 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.pending svg { flex-shrink: 0; margin-top: 3px; color: var(--green); }
+.note svg { flex-shrink: 0; margin-top: 3px; color: var(--memory-green); }
 
 /* What the traveller wants remembered, typed and confirmed (2026-11-22). */
 .inputRow { display: flex; gap: 8px; margin-top: 12px; }
@@ -64,7 +67,7 @@
   font: inherit;
   font-size: 13px;
 }
-.inputRow input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.inputRow input:focus-visible { outline: 2px solid var(--memory-green); outline-offset: 1px; }
 .inputRow button {
   flex: none;
   min-height: 36px;
@@ -72,11 +75,32 @@
   border: 0;
   border-radius: 9px;
   color: #fff;
-  background: var(--green);
+  background: var(--memory-green);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .inputRow button:disabled { opacity: .5; cursor: not-allowed; }
-.inputRow button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.inputRow button:focus-visible { outline: 2px solid var(--memory-green); outline-offset: 2px; }
+
+/* Common ones, offered (U1): dashed with a plus, apart from what is remembered, saved only by a tap. */
+.suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.suggestions span { color: var(--muted); font-size: 12px; }
+.suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 4px 10px 4px 8px;
+  border: 1px dashed #b9b2a2;
+  border-radius: 9px;
+  color: #6b6455;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.suggestions button:hover { border-color: var(--memory-green); color: var(--ink, #213e40); }
+.suggestions button:disabled { opacity: .5; cursor: not-allowed; }
+.suggestions button:focus-visible { outline: 2px solid var(--memory-green); outline-offset: 2px; }
