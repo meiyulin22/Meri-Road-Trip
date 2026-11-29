@@ -24,7 +24,7 @@ const tripState: TripState = {
 const run: PlanRun = {
   tripId, id: "run-2", status: "succeeded", handoffKey: "handoff-2", errorCode: null,
   handoff: { tripState, referenceDate: "2026-11-23", timezone: "Asia/Shanghai", locale: "zh", preferences: [], preferenceStatus: "ready" },
-  usage: null, startedAt: now, finishedAt: now, durationMs: 1,
+  usage: null, startedAt: now, finishedAt: now, durationMs: 1, plannerMode: "workflow",
 };
 const version: PlanVersion = {
   tripId, id: "version-2", runId: run.id, version: 2, tripState, preferences: [], createdAt: now,

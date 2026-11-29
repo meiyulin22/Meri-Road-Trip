@@ -44,7 +44,7 @@ function setup(current: TripState = handoff.tripState) {
   const repository = new InMemoryPlanRunRepository();
   repository.runs.set(runId, {
     id: runId, tripId, status: "succeeded", handoff, handoffKey: handoffKey(handoff),
-    errorCode: null, usage: null, startedAt: "2026-11-17T08:00:00.000Z", finishedAt: "2026-11-17T08:01:00.000Z", durationMs: 60_000,
+    errorCode: null, usage: null, startedAt: "2026-11-17T08:00:00.000Z", finishedAt: "2026-11-17T08:01:00.000Z", durationMs: 60_000, plannerMode: "workflow",
   });
   repository.versions.push({ id: versionId, tripId, runId, version: 1, tripState: handoff.tripState, preferences: [], plan, createdAt: "2026-11-17T08:01:00.000Z" });
   let state = current;

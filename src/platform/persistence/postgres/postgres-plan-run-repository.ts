@@ -58,6 +58,7 @@ function toRun(row: PlanRunRow): PlanRun {
     startedAt: isoTime(row.startedAt),
     finishedAt: row.finishedAt === null ? null : isoTime(row.finishedAt),
     durationMs: row.durationMs,
+    plannerMode: row.plannerMode,
   };
 }
 

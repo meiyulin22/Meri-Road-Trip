@@ -1,10 +1,11 @@
 import { index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
-import { planRunStatuses, type PlanRunUsage } from "@/domain/plan/plan-run";
+import { plannerModes, planRunStatuses, type PlanRunUsage } from "@/domain/plan/plan-run";
 
 import { trips } from "./trips";
 
 export const planRunStatusEnum = pgEnum("plan_run_status", planRunStatuses);
+export const plannerModeEnum = pgEnum("planner_mode", plannerModes);
 
 /** One Generate plan run: the handoff it was given, how it ended and what it spent. */
 export const planRuns = pgTable("plan_runs", {
@@ -21,6 +22,8 @@ export const planRuns = pgTable("plan_runs", {
   startedAt: timestamp("started_at", { mode: "string", withTimezone: true }).notNull(),
   finishedAt: timestamp("finished_at", { mode: "string", withTimezone: true }),
   durationMs: integer("duration_ms"),
+  /** The planner the run uses (P1); runs before it were all the workflow. */
+  plannerMode: plannerModeEnum("planner_mode").notNull().default("workflow"),
 }, (table) => [index("plan_runs_trip_started_idx").on(table.tripId, table.startedAt)]);
 
 /** The progress events of a run in order, so a page that reconnects catches up. */

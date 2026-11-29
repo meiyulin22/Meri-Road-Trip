@@ -11,6 +11,20 @@ import { planRunErrorCodes, type PlanRunErrorCode } from "./plan-progress";
 export const planRunStatuses = ["running", "suspended", "succeeded", "failed", "interrupted"] as const;
 export type PlanRunStatus = (typeof planRunStatuses)[number];
 
+/**
+ * Which planner a run uses (P1, PLANNER_MODE): the fixed workflow, or Kimi's step list. Kept on the
+ * run, so a run waiting for an answer resumes on the workflow it started with, and the evaluation can
+ * compare the two.
+ */
+export const plannerModes = ["workflow", "plan-execute"] as const;
+export type PlannerMode = (typeof plannerModes)[number];
+
+/** PLANNER_MODE as written in .env.local, or null when it is unset or not a mode. */
+export function plannerModeOf(raw: string | undefined): PlannerMode | null {
+  const value = raw?.trim().toLowerCase();
+  return (plannerModes as readonly string[]).includes(value ?? "") ? value as PlannerMode : null;
+}
+
 /** What one run spent, for the run record and evaluation: model tokens of every stage, research included (1.2014). */
 export type PlanRunUsage = {
   readonly inputTokens: number;
@@ -32,6 +46,7 @@ export type PlanRun = {
   readonly startedAt: string;
   readonly finishedAt: string | null;
   readonly durationMs: number | null;
+  readonly plannerMode: PlannerMode;
 };
 
 export type PlanRunFinish = Pick<PlanRun, "errorCode" | "usage" | "durationMs"> & {

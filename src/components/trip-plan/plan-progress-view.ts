@@ -59,6 +59,8 @@ export type ProgressView = {
   readonly answers: readonly { readonly question: string; readonly choice: string | null; readonly step: QuestionStep }[];
   /** The second round's verdict for each stop, by "day|spotId", latest wins. */
   readonly checks: Readonly<Record<string, StopCheck>>;
+  /** Each step list a plan-execute run followed (P1), in order; none for the workflow. */
+  readonly plans: readonly Extract<PlanProgressEvent, { type: "planner.plan" }>[];
 };
 
 export const emptyProgress: ProgressView = {
@@ -81,6 +83,7 @@ export const emptyProgress: ProgressView = {
   waitedMs: 0,
   answers: [],
   checks: {},
+  plans: [],
 };
 
 /**
@@ -147,6 +150,8 @@ export function applyProgress(view: ProgressView, { seq, at, event }: PlanProgre
       return { ...next, outfits: { ...next.outfits, [event.outfit.day]: event.outfit } };
     case "spot.checked":
       return { ...next, checks: { ...next.checks, [`${event.check.day}|${event.check.spotId}`]: event.check } };
+    case "planner.plan":
+      return { ...next, plans: [...next.plans, event] };
     case "run.waiting":
       return { ...next, question: event.question, waitingSince: at };
     case "question.answered":

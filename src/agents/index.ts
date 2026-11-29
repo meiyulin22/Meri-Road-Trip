@@ -34,6 +34,7 @@ import { researchCity } from "./planner/research-agent";
 import { verifySpots } from "./planner/verify-spots";
 import { scoutAgent } from "./scout-agent";
 import { createPlanGenerationWorkflow, type PlanGenerationDependencies } from "./workflows/plan-generation";
+import { createPlanExecuteWorkflow } from "./workflows/plan-execute";
 
 // Mastra reports feature usage to its makers' PostHog unless this is set. Meri sends
 // nothing anywhere it was not asked to, so it is off unless someone turns it on.
@@ -170,7 +171,10 @@ export function planGenerationDependencies(
   };
 }
 
-const planGeneration = createPlanGenerationWorkflow(planGenerationDependencies());
+const dependencies = planGenerationDependencies();
+const planGeneration = createPlanGenerationWorkflow(dependencies);
+/** The same steps in the order Kimi writes (P1), for runs started with PLANNER_MODE=plan-execute. */
+const planExecute = createPlanExecuteWorkflow(dependencies);
 
 /**
  * Where Mastra keeps its state. Only workflow snapshots go to Postgres, in a `mastra`
@@ -196,6 +200,6 @@ function mastraStorage() {
  */
 export const mastra = new Mastra({
   agents: { scout: scoutAgent },
-  workflows: { planGeneration },
+  workflows: { planGeneration, planExecute },
   storage: mastraStorage(),
 });

@@ -88,7 +88,7 @@ const plan: ReadyPlan = {
 };
 const run: PlanRun = {
   id: runId, tripId, status: "running", handoff, handoffKey: "key", errorCode: null, usage: null,
-  startedAt: "2026-11-15T08:00:00.000Z", finishedAt: null, durationMs: null,
+  startedAt: "2026-11-15T08:00:00.000Z", finishedAt: null, durationMs: null, plannerMode: "workflow",
 };
 const version: PlanVersion = {
   id: versionId, tripId, runId, version: 1, tripState, preferences: handoff.preferences, plan, createdAt: "2026-11-15T08:01:00.000Z",

@@ -792,6 +792,66 @@ option. An answer with a question once took Kimi past the route's 30 s, so the r
 now 60 s. Research for 大理州 with 大理市 named nominated 洱海, 苍山, 大理古城, 崇圣寺三塔, 喜洲 and
 双廊, all in 大理市, and made no 大理市 card.
 
+### The Plan-and-Execute planner (P1, 2026-11-29)
+
+`PLANNER_MODE=plan-execute` runs [workflows/plan-execute.ts](workflows/plan-execute.ts) instead of
+the workflow above; `workflow` (the default) keeps the workflow, which is the baseline the
+evaluation compares it with. Each run records its mode in `plan_runs.planner_mode`, so a run
+waiting for an answer resumes on the workflow it started with.
+
+```text
+plan-execute   same input and state as plan-generation
+  .then(load-scope) .foreach(research-city) .then(map-check)     as in the workflow
+  .then(plan-execute)   Kimi writes a step list → code checks it → phases run, tools in a phase at once
+                        → at a checkpoint Kimi writes the rest again (at most 2 replans)
+  .then(day-photos) .then(save-plan)                             as in the workflow
+```
+
+**Plan.** [planner/step-planner.ts](planner/step-planner.ts) is one Kimi call (the deciding
+model) that sees each city's research (status, cards, the spots the traveller named, whether
+it is thin), what is done and, at a checkpoint, what went wrong and the steps not run yet. It
+answers with phases of nine tools: `research_more(city)`, `plan_route`, `plan_days` (all
+cities, or one city to redraw), `verify` (the check and its repair loop), `transport`,
+`drive`, `outfits`, `stays`, `food`.
+
+**Check.** [domain/plan/step-plan.ts](../domain/plan/step-plan.ts) holds the rules, in code:
+each tool's needs come in an earlier phase (route → days → verify → drive → outfits, stays and
+food; transport needs only the route, so it may run beside the days or the check); every tool
+the workflow runs appears, so a plan is never thinner than the workflow's; research_more only
+for a thin city (not complete, or fewer than six cards), once each and at most twice a run,
+before the route or followed by that city's plan_days; after any plan_days the check and
+everything after it run again. A list with problems goes back once with them; a second bad
+list, a timeout or no model gives `fixedPlan`, the workflow's own order. So what Kimi really
+decides is which city to research more, how to group the steps, and how to recover.
+
+**Execute.** Each tool is the workflow's own Mastra step, called with the executing step's
+context (`step.execute`), so it writes the same events and keeps the same checks; the
+executor emits the stage start and finish lines itself with the workflow's summaries. A
+research again holds the run's Tianditu stop as the map check left it (`holdMapStop`): a map
+that stopped at a failure never looks up again. A check run again shares the run's 24
+searches (`priorSearches`).
+
+**Checkpoints.** A tool that failed (Kimi decides how to go on and its list runs it again;
+with no replan left it is tried once more in place; a second failure leaves its part empty,
+except the route and the days, which fail the run as in the workflow); days left without a
+stop or a named spot unscheduled after plan_days; stops still closed after verify. Only these
+call Kimi again, so a run that goes well costs one extra call. After two replans the list runs
+as written.
+
+**Questions.** The route and transport steps still ask. A tool that asks pauses the whole
+executing step: the work so far (`Work`: every tool's output, the list, the phase) goes into
+the snapshot with the inner step's own pause, and the run service resumes `plan-execute`
+instead of the asking step; the executor resumes that tool with the answer and goes on. The
+early answer of W1 works the same way.
+
+**Progress.** A stage `planner` ("Meri's plan", hidden in the workflow) and an event
+`planner.plan` per list: version, source (model or fixed), reason, the checkpoint that asked
+and what it was about, and the phases. Re-run stages start again on the page.
+
+**Honest naming.** This is Plan-and-Execute with replanning: the model makes the plan and
+replans at checkpoints; code holds the order the data needs, the facts and the fallbacks.
+Whether it beats the workflow (time, cost, quality) is for the evaluation (E), not assumed.
+
 ### The validation stage (1.2013)
 
 After the days are chosen, the plan is checked against when each spot is actually open, and

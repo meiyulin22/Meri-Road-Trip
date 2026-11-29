@@ -9,6 +9,7 @@ import {
   type RouteResume,
 } from "@/agents/workflows/plan-generation";
 import { initialPlanState } from "@/agents/workflows/plan-generation";
+import { executeStepId, type PlanExecuteWorkflow } from "@/agents/workflows/plan-execute";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import {
   planProgressEventSchema,
@@ -20,7 +21,7 @@ import {
   type QuestionStep,
 } from "@/domain/plan/plan-progress";
 import type { LabelledAnswer } from "@/capabilities/planning/extract-plan-preferences";
-import { type PlanAnswer, type PlanFactField, planFactFields, type PlanRun, type PlanRunUsage, type PlanVersion } from "@/domain/plan/plan-run";
+import { type PlanAnswer, type PlanFactField, planFactFields, type PlannerMode, type PlanRun, type PlanRunUsage, type PlanVersion } from "@/domain/plan/plan-run";
 import type { TripState } from "@/domain/trip-state/trip-state";
 import { maxActivePreferences, maxPreferenceQuoteLength, paceFor, type PlanPreference } from "@/domain/plan/trip-preference";
 import { logger } from "@/platform/observability/logger";
@@ -140,7 +141,9 @@ export type PlanRunServiceDependencies = {
   /** Labels an answer the traveller wrote themselves and finds a city it says to skip (1.2018). */
   readonly labelAnswer: (text: string, question: string, cities: readonly string[]) => Promise<LabelledAnswer>;
   /** Boxed: a workflow has a `then` method of its own, so a promise would try to resolve it. */
-  readonly workflow: () => Promise<{ readonly workflow: PlanGenerationWorkflow }>;
+  readonly workflow: (mode: PlannerMode) => Promise<{ readonly workflow: PlanGenerationWorkflow | PlanExecuteWorkflow }>;
+  /** PLANNER_MODE for a new run (P1); a run keeps the mode it started with. The workflow when absent. */
+  readonly plannerMode?: () => PlannerMode;
   readonly now?: () => Date;
   readonly newId?: () => string;
   readonly timeLimitMs?: number;
@@ -262,6 +265,7 @@ export class PlanRunService {
     const run: PlanRun = {
       id: this.newId(), tripId, status: "running", handoff, handoffKey: key,
       errorCode: null, usage: null, startedAt: this.now().toISOString(), finishedAt: null, durationMs: null,
+      plannerMode: this.deps.plannerMode?.() ?? "workflow",
     };
     await this.deps.repository.createRun(run);
     if (visitor.address && this.deps.limits?.runsPerAddress) {
@@ -520,7 +524,7 @@ export class PlanRunService {
     let timedOut = false;
     let timer: NodeJS.Timeout | null = null;
     try {
-      const { workflow } = await this.deps.workflow();
+      const { workflow } = await this.deps.workflow(run.plannerMode);
       const workflowRun = await workflow.createRun({ runId: run.id });
       timer = setTimeout(() => {
         timedOut = true;
@@ -530,7 +534,8 @@ export class PlanRunService {
       // A resumed run starts again at the step that asked; Mastra reads every earlier step from its snapshot.
       const stream = segment.kind === "start"
         ? workflowRun.stream({ inputData: input, initialState: initialPlanState(input) })
-        : workflowRun.resumeStream({ step: segment.step, resumeData: segment.resume });
+        // Plan-and-Execute asks from inside its one executing step (P1), which resumes the tool that asked.
+        : workflowRun.resumeStream({ step: run.plannerMode === "plan-execute" ? executeStepId : segment.step, resumeData: segment.resume });
       // Keyed by stage: the validation stage is two steps and a loop, but one line on the page.
       const stageStarts = new Map<PlanStage, number>();
       for await (const chunk of stream.fullStream as AsyncIterable<WorkflowChunk>) {

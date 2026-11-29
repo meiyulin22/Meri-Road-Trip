@@ -8,11 +8,13 @@ import { afternoon, dali, day, fiveDays, handoff, lijiang, modelAnswering } from
 import { beijingDayStart, changedPlanFacts, type PlanRunLimits, type PlanRunStart, PlanRunService, workingMs } from "@/capabilities/planning/plan-run-service";
 import type { PlanProgressEnvelope } from "@/domain/plan/plan-progress";
 import type { CityResearch } from "@/domain/plan/spot-card";
+import type { PlannerMode } from "@/domain/plan/plan-run";
 import type { TripPreference } from "@/domain/plan/trip-preference";
 import { createMoonshotChatModel } from "@/platform/llm/moonshot-chat-model";
 import { InMemoryPlanRunRepository } from "@/platform/persistence/in-memory/in-memory-plan-run-repository";
 import type { TrainSearch } from "@/platform/rail/rail-12306";
 
+import { createPlanExecuteWorkflow } from "./plan-execute";
 import { createPlanGenerationWorkflow, type PlanGenerationDependencies } from "./plan-generation";
 
 process.env.MASTRA_TELEMETRY_DISABLED = "1";
@@ -35,11 +37,11 @@ function datesBetween(from: string, to: string): string[] {
   return dates;
 }
 
-function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits) {
+function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits, plannerMode: PlannerMode = "workflow") {
   const repository = new InMemoryPlanRunRepository();
   const preferences: TripPreference[] = [];
   const lookups: string[] = [];
-  const workflow = createPlanGenerationWorkflow({
+  const dependencies: PlanGenerationDependencies = {
     researchCity: async (task, _handoff, onProgress) => {
       onProgress({ kind: "nominating", city: task.city });
       onProgress({ kind: "searching", city: task.city, names: ["玉龙雪山"], done: 1, total: 1 });
@@ -102,8 +104,11 @@ function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?
     saveVersion: (version) => repository.createVersion(version),
     now: () => new Date("2026-11-15T08:00:00.000Z"),
     ...overrides,
+  };
+  const mastra = new Mastra({
+    workflows: { planGeneration: createPlanGenerationWorkflow(dependencies), planExecute: createPlanExecuteWorkflow(dependencies) },
+    storage: new InMemoryStore(), logger: false,
   });
-  const mastra = new Mastra({ workflows: { planGeneration: workflow }, storage: new InMemoryStore(), logger: false });
   let id = 0;
   const service = new PlanRunService({
     repository,
@@ -116,7 +121,8 @@ function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?
       label: text.slice(0, 10), kind: "interests", pace: null,
       leaveOut: text.includes("大理") ? cities.find((city) => city.startsWith("大理")) ?? null : null,
     }),
-    workflow: async () => ({ workflow: mastra.getWorkflow("planGeneration") }),
+    workflow: async (mode) => ({ workflow: mode === "plan-execute" ? mastra.getWorkflow("planExecute") : mastra.getWorkflow("planGeneration") }),
+    plannerMode: () => plannerMode,
     newId: () => `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}`,
     timeLimitMs,
     now: () => new Date("2026-11-19T08:00:00.000Z"),
@@ -234,7 +240,7 @@ test("a run left running by a restart is marked interrupted when a page follows 
   const { repository, service } = setup();
   await repository.createRun({
     id: "00000000-0000-4000-8000-000000000009", tripId, status: "running", handoff: trip, handoffKey: "old",
-    errorCode: null, usage: null, startedAt: "2026-11-15T07:59:00.000Z", finishedAt: null, durationMs: null,
+    errorCode: null, usage: null, startedAt: "2026-11-15T07:59:00.000Z", finishedAt: null, durationMs: null, plannerMode: "workflow",
   });
   await repository.appendEvent({ runId: "00000000-0000-4000-8000-000000000009", seq: 1, at: 1, event: { type: "stage.started", stage: "scope" } });
   const events = await followToEnd(service, repository, "00000000-0000-4000-8000-000000000009");
@@ -413,7 +419,7 @@ test("the validation loop moves a closed stop, re-plans a day it cannot fix, and
 });
 
 /** A trip from 上海 by train whose long legs make the transport agent ask (1.2112). */
-function trainTrip(overrides: Partial<PlanGenerationDependencies> = {}) {
+function trainTrip(overrides: Partial<PlanGenerationDependencies> = {}, plannerMode: PlannerMode = "workflow") {
   // From 上海 by train on fixed dates: setting off and heading home take a day on the train.
   const byTrain = { ...trip, tripState: {
     ...trip.tripState,
@@ -482,7 +488,7 @@ function trainTrip(overrides: Partial<PlanGenerationDependencies> = {}) {
       model: transportModel,
     },
     ...overrides,
-  });
+  }, undefined, undefined, plannerMode);
   return { ...context, byTrain, trainSearches, flightSearches };
 }
 
@@ -760,4 +766,142 @@ test("with hotel search on, each city stay is searched once and saved with its t
     ["丽江市", 3, ["budget", "comfort", "luxury"]], ["大理白族自治州", 1, ["budget", "comfort", "luxury"]],
   ]);
   assert.ok(events.some(({ event }) => event.type === "stay.ready"));
+});
+
+/** The tools as Kimi writes them in a step list (P1). */
+const tool = (name: string, city: string | null = null) => ({ tool: name, city });
+const kimiList = {
+  phases: [
+    [tool("plan_route")], [tool("plan_days"), tool("transport")], [tool("verify")], [tool("drive")],
+    [tool("food")], [tool("outfits"), tool("stays")],
+  ],
+  reason: "交通只需要路线，和排每天一起跑",
+};
+const startedStages = (events: readonly PlanProgressEnvelope[]) =>
+  events.flatMap(({ event }) => (event.type === "stage.started" ? [event.stage] : []));
+
+test("plan-execute runs Kimi's step list with the workflow's own steps and saves the same plan (P1)", async () => {
+  const stepPrompts: unknown[] = [];
+  const { repository, service } = setup({
+    planModel: { model: modelAnswering({
+      routes: [route],
+      days: [[day(1, "s1", "s2"), day(2, "s3"), day(3, "s4")], [afternoon(day(4, "s1")), day(5, "s2")]],
+      stepPlans: [kimiList], stepPrompts,
+    }) },
+  }, undefined, undefined, "plan-execute");
+  const started = begun(await service.start(tripId, trip));
+  const events = await followToEnd(service, repository, started.runId);
+  assert.equal(repository.runs.get(started.runId)?.plannerMode, "plan-execute");
+  assert.deepEqual(events.map(({ seq }) => seq), events.map((_, index) => index + 1));
+  // The list's order: the transport beside the days, food before the outfits and stays.
+  assert.deepEqual(startedStages(events),
+    ["scope", "research", "map", "planner", "route", "days", "transfers", "verify", "drive", "food", "outfit", "stays", "photos", "save"]);
+  const plan = events.find(({ event }) => event.type === "planner.plan")?.event;
+  assert.deepEqual(plan?.type === "planner.plan" && [plan.version, plan.source, plan.trigger, plan.phases.length], [0, "model", null, 6]);
+  const planner = events.find(({ event }) => event.type === "stage.finished" && event.stage === "planner")?.event;
+  assert.deepEqual(planner?.type === "stage.finished" && planner.summary, { steps: 8, replans: 0, fixed: 0 });
+  // Kimi saw both cities, 大理 as thin (three cards), and nothing done yet.
+  const prompt = stepPrompts[0] as { cities: { city: string; thin: boolean }[]; done: string[]; researchMoreLeft: number };
+  assert.deepEqual(prompt.cities.map(({ city, thin }) => [city, thin]), [["丽江市", false], ["大理白族自治州", true]]);
+  assert.deepEqual([prompt.done, prompt.researchMoreLeft], [[], 2]);
+
+  const finished = events.at(-1)?.event;
+  assert.equal(finished?.type === "run.finished" && finished.status, "succeeded");
+  const version = repository.versions[0];
+  assert.deepEqual(version.plan.draft.days.map(({ day: dayNumber, stops }) => [dayNumber, stops.length]), [[1, 2], [2, 1], [3, 1], [4, 1], [5, 1]]);
+  assert.equal(version.plan.draft.transfers?.length, 3);
+  assert.deepEqual(version.plan.draft.legs?.map(({ day: dayNumber, mode }) => [dayNumber, mode]), [[1, "walk"]]);
+  // The workflow's tokens plus the one step list.
+  assert.deepEqual(repository.runs.get(started.runId)?.usage, { inputTokens: 400, outputTokens: 80, searches: 4, mapLookups: 11 });
+});
+
+test("a list that breaks the rules twice, or no model, runs the workflow's fixed order (P1)", async () => {
+  const broken = { phases: [[tool("plan_days")], [tool("plan_route")]], reason: "先排每天" };
+  const stepPrompts: unknown[] = [];
+  const { repository, service } = setup({
+    planModel: { model: modelAnswering({
+      routes: [route],
+      days: [[day(1, "s1", "s2"), day(2, "s3"), day(3, "s4")], [afternoon(day(4, "s1")), day(5, "s2")]],
+      stepPlans: [broken, broken], stepPrompts,
+    }) },
+  }, undefined, undefined, "plan-execute");
+  const started = begun(await service.start(tripId, trip));
+  const events = await followToEnd(service, repository, started.runId);
+  // Sent back once with what to fix.
+  assert.equal(stepPrompts.length, 2);
+  assert.ok((stepPrompts[1] as { problemsWithPreviousAnswer: string[] }).problemsWithPreviousAnswer.includes("plan_days needs plan_route in an earlier phase."));
+  const plan = events.find(({ event }) => event.type === "planner.plan")?.event;
+  assert.deepEqual(plan?.type === "planner.plan" && [plan.source, plan.reason], ["fixed", ""]);
+  assert.deepEqual(startedStages(events),
+    ["scope", "research", "map", "planner", "route", "days", "verify", "transfers", "drive", "outfit", "stays", "food", "photos", "save"]);
+  assert.equal(repository.runs.get(started.runId)?.status, "succeeded");
+});
+
+test("days left open ask Kimi again: research the thin city more, redraw its days, check again (P1)", async () => {
+  const daliCalls: number[] = [];
+  const more = ["双廊古镇", "苍山", "大理古城"].map((name, index) => ({
+    ...dali.spots[0], id: JSON.stringify(["云南省", "大理白族自治州", name]), name, requested: false, catalog: undefined,
+    mapCheck: { status: "unchecked" as const }, rank: 3 + index,
+  }));
+  const stepPrompts: unknown[] = [];
+  const { repository, service } = setup({
+    researchCity: async (task) => {
+      if (task.city !== "大理白族自治州") return researched[task.city];
+      daliCalls.push(task.target);
+      // The second, larger search finds three more spots.
+      return daliCalls.length === 1 ? researched[task.city] : { ...researched[task.city], spots: [...researched[task.city].spots, ...more] };
+    },
+    planModel: { model: modelAnswering({
+      routes: [route],
+      // 大理's day 5 is left without a stop, also on the Plan Agent's own second attempt; the redraw fills it from the new cards.
+      days: [
+        [day(1, "s1", "s2"), day(2, "s3"), day(3, "s4")],
+        [afternoon(day(4, "s1")), day(5)], [afternoon(day(4, "s1")), day(5)],
+        [afternoon(day(4, "s1")), day(5, "s4", "s5")],
+      ],
+      stepPlans: [
+        kimiList,
+        { phases: [[tool("research_more", "大理白族自治州")], [tool("plan_days", "大理白族自治州")], [tool("verify")], [tool("drive")], [tool("outfits"), tool("stays"), tool("food")]],
+          reason: "大理景点太少，补查后重排大理" },
+      ],
+      stepPrompts,
+    }) },
+  }, undefined, undefined, "plan-execute");
+  const started = begun(await service.start(tripId, trip));
+  const events = await followToEnd(service, repository, started.runId);
+  const plans = events.flatMap(({ event }) => (event.type === "planner.plan" ? [event] : []));
+  assert.deepEqual(plans.map(({ version, trigger, about }) => [version, trigger, about]), [[0, null, []], [1, "days_left_open", ["大理白族自治州"]]]);
+  // The checkpoint came right after the days: the rest of the first list never ran.
+  const checkpoint = (stepPrompts[1] as { checkpoint: { kind: string; emptyDays: number }; done: string[] });
+  assert.deepEqual([checkpoint.checkpoint.kind, checkpoint.checkpoint.emptyDays], ["days_left_open", 1]);
+  assert.deepEqual([...checkpoint.done].sort(), ["plan_days", "plan_route", "transport"]);
+  // 大理 researched twice, the second time with a larger target.
+  assert.equal(daliCalls.length, 2);
+  assert.ok(daliCalls[1] > daliCalls[0]);
+  assert.deepEqual(startedStages(events), [
+    "scope", "research", "map", "planner", "route", "days", "transfers", "planner",
+    "research", "days", "verify", "drive", "outfit", "stays", "food", "photos", "save",
+  ]);
+  const version = repository.versions[0];
+  assert.deepEqual(version.plan.draft.days.map(({ day: dayNumber, stops }) => [dayNumber, stops.length]), [[1, 2], [2, 1], [3, 1], [4, 1], [5, 2]]);
+  assert.ok(!version.plan.draft.conflicts.some(({ kind }) => kind === "not_enough_candidates"));
+  assert.ok(version.plan.spots.some(({ name }) => name === "双廊古镇"));
+});
+
+test("plan-execute pauses for the transport question inside its step and resumes the tool that asked (P1)", async () => {
+  const { repository, service, byTrain, trainSearches } = trainTrip({}, "plan-execute");
+  const started = begun(await service.start(tripId, byTrain));
+  const before = await followToEnd(service, repository, started.runId);
+  const waiting = before.findLast(({ event }) => event.type === "run.waiting")?.event;
+  assert.equal(waiting?.type === "run.waiting" && waiting.question.step, "transfer-legs");
+  assert.equal(repository.runs.get(started.runId)?.status, "suspended");
+  if (waiting?.type !== "run.waiting") return;
+  assert.equal(await service.answer(tripId, started.runId, { questionId: waiting.question.id, choice: "改坐飞机" }), "resumed");
+  const after = await followToEnd(service, repository, started.runId, before.at(-1)?.seq);
+  const finished = after.at(-1)?.event;
+  assert.equal(finished?.type === "run.finished" && finished.status, "succeeded");
+  // No new searches and no second route after the answer; the fixed order ran (no step list in this fake).
+  assert.equal(trainSearches.length, 3);
+  assert.ok(!after.some(({ event }) => event.type === "route.ready" || event.type === "planner.plan"));
+  assert.equal(repository.versions[0].plan.draft.transfers?.[0].recommendation?.flightNo, "CA8559");
 });

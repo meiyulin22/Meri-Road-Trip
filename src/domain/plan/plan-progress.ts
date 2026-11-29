@@ -1,13 +1,15 @@
 import { z } from "zod";
 
 import { maxPreferenceLabelLength, paceDirections, preferenceKinds } from "./trip-preference";
+import { planTools } from "./step-plan";
 import { cityFoodSchema, cityStaySchema, dayOutfitSchema, placeImageSchema, planDaySchema, planRouteSchema, spotCardSchema, stopCheckSchema } from "./plan-draft-response";
 
 /**
  * The stages of a plan run, in the order the plan page shows them. Each is one step of
- * the plan-generation workflow; the page renders its own words for them, in zh or en.
+ * the plan-generation workflow; the page renders its own words for them, in zh or en. The planner
+ * stage, Meri's step list, runs only with PLANNER_MODE=plan-execute (P1), and the page hides it otherwise.
  */
-export const planStages = ["scope", "research", "map", "route", "transfers", "days", "verify", "drive", "outfit", "stays", "food", "photos", "save"] as const;
+export const planStages = ["scope", "research", "map", "planner", "route", "transfers", "days", "verify", "drive", "outfit", "stays", "food", "photos", "save"] as const;
 export type PlanStage = (typeof planStages)[number];
 
 const count = z.number().int().nonnegative();
@@ -42,6 +44,8 @@ export const planActivitySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("trains"), from: name, to: name, done: count, total: count }),
   /** One flight fare search sent to VariFlight (1.2111). */
   z.strictObject({ kind: z.literal("flights"), from: name, to: name, done: count, total: count }),
+  /** Kimi writing the step list (P1): the first list is version 0, each replan one more. */
+  z.strictObject({ kind: z.literal("step_planning"), version: count, attempt: count }),
 ]);
 export type PlanActivity = z.output<typeof planActivitySchema>;
 
@@ -117,6 +121,19 @@ export const planProgressEventSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("food.ready"), food: cityFoodSchema }),
   /** The second round's verdict for one stop where it now is; sent again when a repair moves it. */
   z.strictObject({ type: z.literal("spot.checked"), check: stopCheckSchema }),
+  /**
+   * A step list the run follows (P1): Kimi's, or the workflow's fixed order when Kimi's failed twice
+   * or the replans ran out; a replan says which checkpoint asked for it and what it was about.
+   */
+  z.strictObject({
+    type: z.literal("planner.plan"),
+    version: count,
+    source: z.enum(["model", "fixed"]),
+    reason: z.string().max(400),
+    trigger: z.enum(["step_failed", "days_left_open", "still_closed"]).nullable(),
+    about: z.array(name),
+    phases: z.array(z.array(z.strictObject({ tool: z.enum(planTools), city: name.nullable() }))),
+  }),
   /** The run is paused until the traveller answers; it is saved and survives a restart. */
   z.strictObject({ type: z.literal("run.waiting"), question: planQuestionSchema }),
   /** The traveller's choice, or null for "you decide"; the run goes on from the route. */

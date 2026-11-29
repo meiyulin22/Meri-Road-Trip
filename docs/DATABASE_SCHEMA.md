@@ -201,6 +201,7 @@ Trip 不再保存 name、origin、destination 或日期列，避免与 TripState
 | `usage` | `usage` | jsonb | 可空 | `{inputTokens, outputTokens, searches, mapLookups}`；模型 token 含调研、路线、选点和验证（1.2014 起计入调研；之前的行只算后三者）；`mapLookups` 1.2102 起也含驾车路线查询 |
 | `started_at` / `finished_at` | `startedAt` / `finishedAt` | timestamptz | 开始非空，结束可空 | 起止时间 |
 | `duration_ms` | `durationMs` | integer | 可空 | 用时 |
+| `planner_mode` | `plannerMode` | `planner_mode` enum | 非空，默认 `workflow` | P1（迁移 0017）：这次运行用的规划方式，`workflow`（固定工作流）或 `plan-execute`（Kimi 的步骤清单）；暂停后按它恢复到原来的工作流，评测按它比较 |
 
 索引 `plan_runs_trip_started_idx (trip_id, started_at)`：找旅程最近一次运行。
 

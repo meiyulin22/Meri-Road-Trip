@@ -85,9 +85,13 @@ export function modelAnswering(options: {
   dayPrompts?: unknown[];
   routePrompts?: unknown[];
   routeSystems?: string[];
+  /** Step lists for a plan-execute run (P1), in order; none answers 503, so the fixed order runs. */
+  stepPlans?: readonly unknown[];
+  stepPrompts?: unknown[];
 } = {}) {
   let call = 0;
   let routeCall = 0;
+  let stepCall = 0;
   return () => createMoonshotChatModel({
     apiKey: "test",
     baseUrl: "https://model.test/v1",
@@ -97,6 +101,12 @@ export function modelAnswering(options: {
         messages: { role: string; content: string }[]; response_format?: { json_schema?: { name?: string } };
       };
       const prompt = JSON.parse(request.messages.at(-1)?.content ?? "null");
+      if (request.response_format?.json_schema?.name === "step_plan") {
+        options.stepPrompts?.push(prompt);
+        const plan = options.stepPlans?.[stepCall];
+        stepCall += 1;
+        return plan ? answer(plan) : new Response("unavailable", { status: 503 });
+      }
       if (request.response_format?.json_schema?.name === "plan_route") {
         options.routePrompts?.push(prompt);
         options.routeSystems?.push(request.messages.find(({ role }) => role === "system")?.content ?? "");

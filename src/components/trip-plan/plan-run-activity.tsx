@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/locale-context";
 import type { Locale } from "@/domain/locale/locale";
 import type { PlanActivity, PlanQuestion, PlanStage, QuestionStep } from "@/domain/plan/plan-progress";
+import type { PlanTool } from "@/domain/plan/step-plan";
 
 import type { ProgressView, StageView } from "./plan-progress-view";
 import styles from "./plan-run-activity.module.css";
@@ -29,7 +30,7 @@ const copy = {
     waiting: "Waiting for your answer",
     answered: (question: string, choice: string | null) => `${question} → ${choice ?? "left to Meri"}`,
     stages: {
-      scope: "Read the trip", research: "Research spots", map: "Locate on Tianditu", route: "Plan the route", transfers: "Between cities",
+      scope: "Read the trip", research: "Research spots", map: "Locate on Tianditu", planner: "Meri's plan", route: "Plan the route", transfers: "Between cities",
       days: "Choose each day's spots", verify: "Check opening and booking", drive: "Getting around", outfit: "Dress for the weather", stays: "Places to stay", food: "Where to eat", photos: "Pick day photos", save: "Save the plan",
     } satisfies Record<PlanStage, string>,
     summary: (stage: PlanStage, s: Readonly<Record<string, number>>): string => {
@@ -37,6 +38,8 @@ const copy = {
         case "scope": return `${s.cities} ${s.cities === 1 ? "city" : "cities"}`;
         case "research": return `${s.cards} cards · ${s.sourced} sourced` + (s.catalog ? ` · ${s.catalog} from Meri's notes` : "") + ` · ${s.searches} searches`;
         case "map": return `located ${s.located}/${s.checked} · ${s.lookups} lookups`;
+        case "planner": return `${s.steps} ${s.steps === 1 ? "step" : "steps"}` + (s.replans ? ` · adjusted ${s.replans} ${s.replans === 1 ? "time" : "times"}` : "")
+          + (s.fixed ? " · fixed order" : "");
         case "route": return `${s.cities} ${s.cities === 1 ? "city" : "cities"} · ${s.days} ${s.days === 1 ? "day" : "days"}`;
         case "days": return `${s.stops} stops over ${s.days} ${s.days === 1 ? "day" : "days"}` + (s.conflicts ? ` · ${s.conflicts} to resolve` : "");
         case "verify": return `checked ${s.checked}/${s.stops}` + (s.reservations ? ` · ${s.reservations} need booking` : "")
@@ -69,6 +72,8 @@ const copy = {
         case "hotels": return `${activity.city} · hotels near ${activity.near} (${activity.done}/${activity.total})`;
         case "food": return `${activity.city} · local food (${activity.done}/${activity.total})`;
         case "repairing": return `re-planning day ${activity.days.join(", ")} · round ${activity.round}`;
+        case "step_planning": return (activity.version === 0 ? "writing the step list" : `adjusting the plan (${activity.version})`)
+          + (activity.attempt > 1 ? ` · attempt ${activity.attempt}` : "");
       }
     },
     verifyDetail: (rounds: number) => rounds === 0 ? "Nothing closed on its day." : `${rounds} repair ${rounds === 1 ? "round" : "rounds"}.`,
@@ -78,6 +83,13 @@ const copy = {
     mapDetail: (located: number, notLocated: number) => `${located} located, ${notLocated} not found on the map`,
     mapStopped: "A lookup failed, so the check stopped there with no retry.",
     routeAuto: "Days shared out automatically.",
+    tools: {
+      research_more: "research more", plan_route: "route", plan_days: "days", verify: "check", transport: "transport",
+      drive: "getting around", outfits: "outfits", stays: "stays", food: "food",
+    } satisfies Record<PlanTool, string>,
+    planVersion: (version: number) => (version === 0 ? "First plan" : `Adjustment ${version}`),
+    planTrigger: { step_failed: "a step failed", days_left_open: "days left open", still_closed: "stops still closed" },
+    fixedOrder: "the fixed order",
     finishedLine: (stage: string) => `${stage} done`,
   },
   zh: {
@@ -89,7 +101,7 @@ const copy = {
     waiting: "等你回答",
     answered: (question: string, choice: string | null) => `${question} → ${choice ?? "交给 Meri 决定"}`,
     stages: {
-      scope: "读取行程范围", research: "调研景点", map: "天地图定位", route: "规划路线", transfers: "查转场",
+      scope: "读取行程范围", research: "调研景点", map: "天地图定位", planner: "Meri 的计划", route: "规划路线", transfers: "查转场",
       days: "按天选景点", verify: "核实开放与预约", drive: "查交通", outfit: "搭配穿衣", stays: "找住处", food: "找吃的", photos: "配图", save: "保存计划",
     } satisfies Record<PlanStage, string>,
     summary: (stage: PlanStage, s: Readonly<Record<string, number>>): string => {
@@ -97,6 +109,7 @@ const copy = {
         case "scope": return `${s.cities} 座城市`;
         case "research": return `${s.cards} 张卡 · ${s.sourced} 条有出处` + (s.catalog ? ` · ${s.catalog} 张来自 Meri 的整理` : "") + ` · ${s.searches} 次搜索`;
         case "map": return `定位 ${s.located}/${s.checked} · ${s.lookups} 次查询`;
+        case "planner": return `${s.steps} 步` + (s.replans ? ` · 调整 ${s.replans} 次` : "") + (s.fixed ? " · 按固定顺序" : "");
         case "route": return `${s.cities} 座城市 · ${s.days} 天`;
         case "days": return `${s.days} 天 · ${s.stops} 个景点` + (s.conflicts ? ` · ${s.conflicts} 项待处理` : "");
         case "verify": return `核实 ${s.checked}/${s.stops}` + (s.reservations ? ` · ${s.reservations} 处需预约` : "")
@@ -129,6 +142,8 @@ const copy = {
         case "hotels": return `${activity.city} · 查${activity.near}附近的酒店（${activity.done}/${activity.total}）`;
         case "food": return `${activity.city} · 查当地美食（${activity.done}/${activity.total}）`;
         case "repairing": return `重排第 ${activity.days.join("、")} 天 · 第 ${activity.round} 轮`;
+        case "step_planning": return (activity.version === 0 ? "写步骤清单" : `第 ${activity.version} 次调整`)
+          + (activity.attempt > 1 ? ` · 第 ${activity.attempt} 次` : "");
       }
     },
     verifyDetail: (rounds: number) => rounds === 0 ? "所有景点当天都能去。" : `修正了 ${rounds} 轮。`,
@@ -138,6 +153,13 @@ const copy = {
     mapDetail: (located: number, notLocated: number) => `已定位 ${located} 个，${notLocated} 个位置未核实`,
     mapStopped: "有一次查询失败，按规则在那里停止，没有重试。",
     routeAuto: "自动分配天数。",
+    tools: {
+      research_more: "补查", plan_route: "定路线", plan_days: "排每天", verify: "核实", transport: "查交通",
+      drive: "开车路段", outfits: "穿什么", stays: "住哪里", food: "吃什么",
+    } satisfies Record<PlanTool, string>,
+    planVersion: (version: number) => (version === 0 ? "初版" : `第 ${version} 次调整`),
+    planTrigger: { step_failed: "有一步失败", days_left_open: "有天没排满", still_closed: "仍有景点关闭" },
+    fixedOrder: "固定顺序",
     finishedLine: (stage: string) => `${stage}完成`,
   },
 } as const;
@@ -197,7 +219,8 @@ export function PlanRunActivity({ view }: { readonly view: ProgressView }) {
         ) : null}
       </header>
       {folded ? null : <ol className={styles.stages}>
-        {view.stages.map((stage) => (
+        {/* Meri's plan runs only with PLANNER_MODE=plan-execute (P1); the workflow never starts it. */}
+        {view.stages.filter((stage) => stage.stage !== "planner" || stage.status !== "pending").map((stage) => (
           <StageRow key={stage.stage} stage={stage} view={view} text={text} locale={locale} now={now}
             open={open === stage.stage} onToggle={() => setOpen(open === stage.stage ? null : stage.stage)} />
         ))}
@@ -279,6 +302,14 @@ function stageDetails(stage: PlanStage, view: ProgressView, text: Copy): string[
   if (stage === "research") {
     return view.cities.map(({ city, cards, sourced, searches, status, ms, catalog }) =>
       `${text.city(city, cards, sourced, searches, catalog ?? 0)}${text.cityStatus[status]} · ${formatMs(ms)}`);
+  }
+  if (stage === "planner") {
+    // Each list the run followed: which phases ran together (∥), and why it changed.
+    return view.plans.map(({ version, source, reason, trigger, about, phases }) => {
+      const steps = phases.map((phase) => phase.map(({ tool, city }) => `${text.tools[tool]}${city ? ` ${city}` : ""}`).join(" ∥ ")).join(" → ");
+      const why = trigger ? `${text.planTrigger[trigger]}${about.length ? `（${about.join("、")}）` : ""}` : "";
+      return `${text.planVersion(version)}${why ? ` · ${why}` : ""}：${steps}${source === "fixed" ? ` · ${text.fixedOrder}` : reason ? ` · ${reason}` : ""}`;
+    });
   }
   if (stage === "map" && view.map) {
     return [text.mapDetail(view.map.located, view.map.notLocated), ...(view.map.status === "stopped" ? [text.mapStopped] : [])];

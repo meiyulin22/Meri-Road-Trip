@@ -93,35 +93,47 @@ export type RouteResume = z.infer<typeof routeResumeSchema>;
 /** The step that may pause to ask "train too long, fly instead?" (1.2112); resumed with the same shape. */
 export const transferStepId = "transfer-legs";
 
-type MapResult = { cities: CityResearch[]; status: "complete" | "stopped"; lookups: number };
-type RouteResult = MapResult & { plan: RoutedPlan; usage: PlanUsage };
+export type MapResult = { cities: CityResearch[]; status: "complete" | "stopped"; lookups: number };
+export type RouteResult = MapResult & { plan: RoutedPlan; usage: PlanUsage };
 /** The legs to, between and back from the cities, carried until the draft can hold them (1.2106). */
-type Transfers = { transfers: TransferLeg[]; transferLookups: number };
+export type Transfers = { transfers: TransferLeg[]; transferLookups: number };
 /** The days drafted; the route's plan is kept for the transport step, which runs beside the check (W1). */
-type DaysResult = RouteResult & { draft: PlanDraft };
+export type DaysResult = RouteResult & {
+  draft: PlanDraft;
+  /** Searches the check already spent in this run, when it runs again after a redraw (P1); none in the workflow. */
+  priorSearches?: number;
+};
 /** What the transport step adds, beside the check (W1): the legs, and only its own tokens. */
-type TransferOutput = Transfers & { usage: PlanUsage };
-type VerifyState = {
+export type TransferOutput = Transfers & { usage: PlanUsage };
+export type VerifyState = {
   verify: { round: number; done: boolean; moved: Moved[]; dropped: { day: number; spotId: string }[]; searches: number; checked: string[] };
 };
-type VerifyFactsResult = DaysResult & VerifyState;
+export type VerifyFactsResult = DaysResult & VerifyState;
 /** Where the validation loop stands, with the transport legs joined in: how many repair rounds ran, what moved, what it spent. */
-type VerifyResultState = VerifyFactsResult & Transfers;
+export type VerifyResultState = VerifyFactsResult & Transfers;
 /** After the drive step: the draft carries its legs, and the lookups count toward the map's. */
-type DriveResultState = VerifyResultState & { driveLookups: number };
+export type DriveResultState = VerifyResultState & { driveLookups: number };
 /** What each of the three steps after the drive adds, side by side (W1): only its own part and tokens. */
-type OutfitsOutput = { outfits: DayOutfit[]; cities: CityResearch[]; dates: (string | null)[]; usage: PlanUsage };
-type StaysOutput = { stays: CityStay[]; usage: PlanUsage };
-type FoodOutput = { food: CityFood[]; usage: PlanUsage };
-type PhotosResult = DriveResultState & { dayPhotos: { day: number; image: PlaceImage }[] };
+export type OutfitsOutput = { outfits: DayOutfit[]; cities: CityResearch[]; dates: (string | null)[]; usage: PlanUsage };
+export type StaysOutput = { stays: CityStay[]; usage: PlanUsage };
+export type FoodOutput = { food: CityFood[]; usage: PlanUsage };
+export type PhotosResult = DriveResultState & { dayPhotos: { day: number; image: PlaceImage }[] };
 
-const noUsage: PlanUsage = { inputTokens: 0, outputTokens: 0 };
+export const noUsage: PlanUsage = { inputTokens: 0, outputTokens: 0 };
 
 /**
  * Each run's Tianditu stop, shared by its cities (1.2116): the first failed lookup in any city stops
  * the rest of the run's lookups. Kept in memory by run ID; a run resumed after a restart is past it.
  */
 const mapStops = new Map<string, MapCheckStop>();
+/**
+ * The run's Tianditu stop as the map check left it, for research done again after it (P1): a
+ * stopped map stays stopped, so a city researched once more never looks up after a failure.
+ */
+export function holdMapStop(runId: string, stopped: boolean): () => void {
+  mapStops.set(runId, { stopped });
+  return () => mapStops.delete(runId);
+}
 const mapStopOf = (runId: string) => {
   const known = mapStops.get(runId);
   if (known) return known;
@@ -138,8 +150,8 @@ export const maxRepairRounds = 2;
 /** Unscheduled cards checked per city, so a closed stop has a checked replacement. */
 const backupsPerCity = 2;
 
-const runInput = z.object({ runId: z.string(), tripId: z.string(), handoff: z.custom<PlanHandoff>() });
-const runState = z.object({
+export const runInput = z.object({ runId: z.string(), tripId: z.string(), handoff: z.custom<PlanHandoff>() });
+export const runState = z.object({
   runId: z.string(),
   tripId: z.string(),
   handoff: z.custom<PlanHandoff>(),
@@ -147,7 +159,7 @@ const runState = z.object({
   deferred: z.custom<CityResearch[]>(),
   pendingProvinces: z.array(z.string()),
 });
-type RunState = z.infer<typeof runState>;
+export type RunState = z.infer<typeof runState>;
 
 /** Each step is one stage on the plan page. */
 export const stepStages = {
@@ -188,7 +200,7 @@ function scopeOf(state: RunState): ReadyScope {
   return state.scope;
 }
 
-function addUsage(total: PlanUsage, call: PlanUsage): PlanUsage {
+export function addUsage(total: PlanUsage, call: PlanUsage): PlanUsage {
   return { inputTokens: total.inputTokens + call.inputTokens, outputTokens: total.outputTokens + call.outputTokens };
 }
 
@@ -290,12 +302,10 @@ export function stageSummary(stepId: string, output: unknown): { stage: PlanStag
 }
 
 /**
- * Generate plan as a Mastra workflow: read the trip's scope, research every city two at
- * a time, check the spots on Tianditu, route the trip, choose each city's days, add a
- * photo to each day, and save the plan as a new version. The steps only call the planner
- * functions in src/agents/planner and report what they do; every rule lives there.
+ * Every step of Generate plan, built once with the dependencies: the workflow below chains them in its
+ * fixed order, and the plan-execute workflow (P1) runs the same steps in the order Kimi writes.
  */
-export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
+export function createPlanSteps(deps: PlanGenerationDependencies) {
   const loadScope = createStep({
     id: "load-scope",
     inputSchema: runInput,
@@ -598,8 +608,10 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
         .sort((left, right) => Number(right.mapCheck.status === "located") - Number(left.mapCheck.status === "located"))
         .slice(0, backupsPerCity));
       const targets = [...scheduled.flatMap((id) => cards.get(id) ?? []), ...backups];
+      // The run's budget is shared by every check: a check run again after a redraw gets what is left (P1).
+      const prior = inputData.priorSearches ?? 0;
       const result = await deps.verifySpots(targets, {
-        month: monthOf(draft), referenceDate: state.handoff.referenceDate, locale: state.handoff.locale, budget: maxVerifySearches,
+        month: monthOf(draft), referenceDate: state.handoff.referenceDate, locale: state.handoff.locale, budget: Math.max(0, maxVerifySearches - prior),
       }, ({ city, spot, done, total }) => emit({ type: "stage.activity", stage: "verify",
         activity: { kind: "verifying", city, spot, done, total } }));
       const cities = withFacts(inputData.cities, result.availability);
@@ -612,7 +624,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
         cities,
         usage: addUsage(inputData.usage, result.usage),
         verify: {
-          round: 0, done: closedStops(draft.days, verdicts).length === 0, moved: [], dropped: [], searches: result.searches,
+          round: 0, done: closedStops(draft.days, verdicts).length === 0, moved: [], dropped: [], searches: prior + result.searches,
           checked: [...result.availability.keys()],
         },
       };
@@ -887,6 +899,25 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
     },
   });
 
+  return {
+    loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
+    driveStep, outfitsStep, staysStep, foodStep, photosStep, saveStep,
+  };
+}
+
+export type PlanSteps = ReturnType<typeof createPlanSteps>;
+
+/**
+ * Generate plan as a Mastra workflow: read the trip's scope, research every city two at
+ * a time, check the spots on Tianditu, route the trip, choose each city's days, add a
+ * photo to each day, and save the plan as a new version. The steps only call the planner
+ * functions in src/agents/planner and report what they do; every rule lives there.
+ */
+export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
+  const {
+    loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
+    driveStep, outfitsStep, staysStep, foodStep, photosStep, saveStep,
+  } = createPlanSteps(deps);
   return createWorkflow({
     id: "plan-generation",
     inputSchema: runInput,

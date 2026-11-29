@@ -120,6 +120,13 @@
       "when": 1795932359394,
       "tag": "0016_trip_preference_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795952103299,
+      "tag": "0017_planner_mode",
+      "breakpoints": true
     }
   ]
 }

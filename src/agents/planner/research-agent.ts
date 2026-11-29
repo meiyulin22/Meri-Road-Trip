@@ -35,10 +35,10 @@ const namesPerSearch = 3;
 const maxNameSearches = 4;
 const maxSearchesPerCity = maxNameSearches + 1;
 const maxResultsPerSearch = 4;
-const maxCardsPerCity = 12;
+export const maxCardsPerCity = 12;
 // About three candidates for each day spent in a city leaves room to swap.
 const candidatesPerDay = 3;
-const minCandidatesPerCity = 4;
+export const minCandidatesPerCity = 4;
 // Measured 2026-11-14: two cities in parallel, each extracting from 16 sources, ran past 45 s.
 const cityTimeoutMs = 70_000;
 
