@@ -975,9 +975,9 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [scripts/eval-plan-score.ts](../scripts/eval-plan-score.ts) | 评测工具 | 用例格式（`evalCaseSchema`）、从用例生成 PlanHandoff、从事件和计划算指标（时长、各阶段耗时、token、调研/验证搜索、天地图查询、重试、覆盖、检查结果、预约、冲突、修复轮数），以及代码判定的断言；纯函数，无 IO。 |
 | [scripts/eval-plan-score.test.ts](../scripts/eval-plan-score.test.ts) | 测试 | 生成 handoff 的日期推算、指标来自事件和计划、周一闭馆/缺预约/空天各自判不通过、没有计划时给出原因。 |
 | [scripts/import-catalog.ts](../scripts/import-catalog.ts) | 维护工具 | 把 `CATALOG_DIR`（私有仓库根目录）的 `data/cities/*.ndjson` 导入 catalog_entries：先全部校验，有问题一行不写；一个事务里按 id 写入、删掉目录里已没有的条目，可重复执行；`catalog_version` 记私有仓库提交号（有未提交改动加 -dirty）；`--dry-run` 只报增改删数。连任何 Postgres（VPS 经 SSH 隧道）。有 `data/enrichment/summaries.ndjson` 时按 id 换上 Meri 口吻的摘要（1.2222），摘要变了向量会清空，之后跑 embed-catalog。 |
-| [scripts/samples.ts](../scripts/samples.ts) | 维护工具 | C1：`mark` 把有计划的旅程标成示范；`export` 把每个示范的旅程、状态、运行、事件、计划版本和示范行写成私有仓库里的 `<地址>.json`；`import` 先校验全部文件再逐个事务写入，已有的行跳过，可重复执行。 |
-| [scripts/samples-bundle.ts](../scripts/samples-bundle.ts) | 维护工具 | 示范文件的格式和一致性检查（行是否属于同一旅程和运行、事件编号连续）。 |
-| [scripts/samples-bundle.test.ts](../scripts/samples-bundle.test.ts) | 测试 | 一致的文件可导入；别的旅程或运行的行、乱序事件、不合格的地址被拒。 |
+| [scripts/samples.ts](../scripts/samples.ts) | 维护工具 | C1：`mark` 把有计划的旅程标成示范；`export` 把每个示范的旅程、状态、运行、事件、计划版本和示范行写成私有仓库里的 `<地址>.json`；`import` 先校验全部文件再逐个事务写入，已有的行跳过，可重复执行。；照片：导出时把示范用到的下载照片（`/media/place-photos/…`）连同来源 JSON 复制到 `<dir>/media/place-photos/files/`，导入时复制进 `--media-dir` 或 `MERI_MEDIA_DIR`（已有的跳过；有照片却没给目录时一行不写）；私有仓库的 `data/samples/README.md` 写了部署时怎么做 |
+| [scripts/samples-bundle.ts](../scripts/samples-bundle.ts) | 维护工具 | 示范文件的格式和一致性检查（行是否属于同一旅程和运行、事件编号连续）。；`mediaFilesOf` 找出示范用到的下载照片 |
+| [scripts/samples-bundle.test.ts](../scripts/samples-bundle.test.ts) | 测试 | 一致的文件可导入；别的旅程或运行的行、乱序事件、不合格的地址被拒。；找出下载照片，目录照片不算 |
 | [scripts/embed-catalog.ts](../scripts/embed-catalog.ts) | 维护工具 | 给 catalog_entries 里没有向量的行算向量（百炼，每次 20 条），写回时核对 search_text 没变；可重复执行，`--dry-run` 只报数。 |
 | [scripts/embed-catalog-batches.ts](../scripts/embed-catalog-batches.ts) | 维护工具 | 按每次请求的条数分批。 |
 | [scripts/embed-catalog-batches.test.ts](../scripts/embed-catalog-batches.test.ts) | 测试 | 分批的顺序、最后一批、空、非法批大小。 |

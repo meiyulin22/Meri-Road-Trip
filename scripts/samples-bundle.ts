@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { mediaPhotoFilePattern, mediaPhotoUrlPrefix } from "@/platform/place-photos/media-photo-store";
 import { sampleSlugPattern } from "@/platform/persistence/sample-trip-repository";
 
 /**
@@ -22,6 +23,17 @@ export const sampleBundleSchema = z.object({
   version: row.and(z.object({ id: uuid, tripId: uuid, runId: uuid })),
 });
 export type SampleBundle = z.infer<typeof sampleBundleSchema>;
+
+/**
+ * The photos a bundle shows from the media directory (/media/place-photos/<file>): they are files
+ * on the disk where the plan was made, not rows, so they travel beside the bundles. Only names the
+ * media store itself would serve count.
+ */
+export function mediaFilesOf(text: string): string[] {
+  const prefix = mediaPhotoUrlPrefix.replaceAll("/", "\\/");
+  const found = [...text.matchAll(new RegExp(`${prefix}([A-Za-z0-9.-]+)`, "gu"))].map((match) => match[1]);
+  return [...new Set(found)].filter((name) => mediaPhotoFilePattern.test(name)).sort();
+}
 
 /** The problems that would make a bundle show the wrong trip; none means it can be imported. */
 export function bundleProblems(bundle: SampleBundle): string[] {

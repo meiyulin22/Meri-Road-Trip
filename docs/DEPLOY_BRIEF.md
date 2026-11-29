@@ -78,9 +78,11 @@ catalog) ships with the code.
    the same tunnel, `scripts/embed-catalog.ts` fills the vectors. Do not rerun OCR, extraction or
    `scripts/rewrite-catalog-summaries.ts`: their results are already in the private repo. The server itself needs
    `DASHSCOPE_API_KEY` and `EMBEDDING_BASE_URL` for query vectors at run time.
-   Sample trips (C1): through the same tunnel, `scripts/samples.ts import --dir <private repo>/data/samples`
-   writes the home page's sample trips (trips, runs, events and plan versions as exported; rows already there are
-   skipped). They are real plans that were paid for once; do not regenerate them.
+   Sample trips (C1): follow the private repo's `data/samples/README.md`. Best run on the server itself:
+   `scripts/samples.ts import --dir <private repo>/data/samples` writes the sample trips (trips, runs, events and
+   plan versions as exported; rows already there are skipped) and copies the photos they downloaded into
+   `MERI_MEDIA_DIR`; through a tunnel, add `--media-dir` and copy those photos to the server. They are real
+   plans that were paid for once; do not regenerate them.
 4. Environment: copy `.env.example` to the server's `.env.local` and fill it. Set on purpose: `HOTEL_PROVIDER`,
    `FLIGHT_PROVIDER`, `RAIL_PROVIDER`, `PLAN_SEARCH_PROVIDER`. Launch limits agreed 2026-11-19:
    `PLAN_RUNS_PER_DAY=15`, `PLAN_RUNS_PER_GUEST_PER_DAY=2`, `PLAN_RUNS_PER_IP_PER_DAY=2`. Set
