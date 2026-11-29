@@ -147,10 +147,11 @@ test("streams real progress city by city, stops the map at its first failure, an
   const events = await followToEnd(service, repository, started.runId);
   const types = events.map(({ event }) => event.type);
 
-  // Sequence numbers have no gaps, and the page sees the stages in workflow order.
+  // Sequence numbers have no gaps, and the page sees the stages in workflow order: the Plan Agent's route
+  // and days, then the check and the transport side by side, then outfits, stays and food side by side (W1).
   assert.deepEqual(events.map(({ seq }) => seq), events.map((_, index) => index + 1));
   assert.deepEqual(events.filter(({ event }) => event.type === "stage.started").map(({ event }) => "stage" in event && event.stage),
-    ["scope", "research", "map", "route", "transfers", "days", "verify", "drive", "outfit", "stays", "food", "photos", "save"]);
+    ["scope", "research", "map", "route", "days", "verify", "transfers", "drive", "outfit", "stays", "food", "photos", "save"]);
   assert.equal(types[0], "stage.started");
   assert.equal(types.at(-1), "run.finished");
   // Route before any day, and each day as its city is drafted.
@@ -411,7 +412,8 @@ test("the validation loop moves a closed stop, re-plans a day it cannot fix, and
   assert.equal(events.filter(({ event }) => event.type === "stage.started" && event.stage === "verify").length, 1);
 });
 
-test("the transport agent's question pauses at the transfers and resumes there with no new search (1.2112)", async () => {
+/** A trip from 上海 by train whose long legs make the transport agent ask (1.2112). */
+function trainTrip(overrides: Partial<PlanGenerationDependencies> = {}) {
   // From 上海 by train on fixed dates: setting off and heading home take a day on the train.
   const byTrain = { ...trip, tripState: {
     ...trip.tripState,
@@ -458,7 +460,7 @@ test("the transport agent's question pauses at the transfers and resumes there w
     memory: { get: () => null, set: () => {} },
     key: (from: { longitude: number }, to: { longitude: number }, mode: string) => `${mode}:${from.longitude}>${to.longitude}`,
   };
-  const { repository, service, preferences } = setup({
+  const context = setup({
     transfers: {
       cityPoint: async (name) => ({ status: "found", city: { name, adminCode: name, point: centre(name) } }),
       cityMemory: { get: () => null, set: () => {} },
@@ -479,17 +481,26 @@ test("the transport agent's question pauses at the transfers and resumes there w
       },
       model: transportModel,
     },
+    ...overrides,
   });
+  return { ...context, byTrain, trainSearches, flightSearches };
+}
+
+test("the transport agent's question pauses at the transfers and resumes there with no new search (1.2112)", async () => {
+  const { repository, service, preferences, byTrain, trainSearches, flightSearches } = trainTrip();
   const started = begun(await service.start(tripId, byTrain));
   const before = await followToEnd(service, repository, started.runId);
-  const waiting = before.at(-1)?.event;
+  // The check runs beside the transport (W1), so it may still write after the question: found by type.
+  const waiting = before.findLast(({ event }) => event.type === "run.waiting")?.event;
   assert.equal(waiting?.type, "run.waiting");
   if (waiting?.type !== "run.waiting") return;
-  // Asked by the transfers step, after the route and before any day.
+  // Asked by the transfers step, once the Plan Agent has the route and the days (W1).
   assert.equal(waiting.question.step, "transfer-legs");
   assert.match(waiting.question.text, /^去程火车最快28小时32分（Z162），飞机 CA8559 约3小时55分、¥670；回程/u);
   assert.ok(before.some(({ event }) => event.type === "route.ready"));
-  assert.ok(!before.some(({ event }) => event.type === "day.ready"));
+  assert.ok(before.some(({ event }) => event.type === "day.ready"));
+  // The check beside it finished before the run paused, and is not run again after the answer.
+  assert.ok(before.some(({ event }) => event.type === "stage.started" && event.stage === "verify"));
   assert.equal(repository.runs.get(started.runId)?.status, "suspended");
   assert.deepEqual(trainSearches, ["上海>丽江", "丽江>大理", "大理>上海"]);
   assert.deepEqual(flightSearches, ["SHA>LJG", "DLU>SHA"]);
@@ -505,6 +516,7 @@ test("the transport agent's question pauses at the transfers and resumes there w
   assert.equal(trainSearches.length, 3);
   assert.equal(flightSearches.length, 2);
   assert.ok(!after.some(({ event }) => event.type === "route.ready" || event.type === "city.researched"));
+  assert.ok(!after.some(({ event }) => event.type === "stage.started" && event.stage === "days"));
 
   const transfers = repository.versions[0].plan.draft.transfers ?? [];
   assert.deepEqual(transfers.map(({ kind, recommendation }) => [kind, recommendation?.mode, recommendation?.trainCode ?? recommendation?.flightNo, recommendation?.by]), [
@@ -517,6 +529,46 @@ test("the transport agent's question pauses at the transfers and resumes there w
   assert.deepEqual(preferences.map(({ label, kind, source }) => [label, kind, source]), [["改坐飞机", "other", "question"]]);
   assert.ok(repository.versions[0].preferences.some(({ label }) => label === "改坐飞机"));
   assert.equal(repository.runs.get(started.runId)?.status, "succeeded");
+});
+
+test("an answer given while the check still works is held, and the run goes on without waiting (W1)", async () => {
+  // The check waits until the question is answered, so the answer comes while the run works.
+  let release = () => {};
+  const checking = new Promise<void>((resolve) => { release = resolve; });
+  const { repository, service, byTrain } = trainTrip({
+    verifySpots: async () => {
+      await checking;
+      return { availability: new Map(), searches: 0, usage: { inputTokens: 0, outputTokens: 0 } };
+    },
+  });
+  const moves: string[] = [];
+  const moveRun = repository.moveRun.bind(repository);
+  repository.moveRun = async (id, from, to) => {
+    moves.push(`${from}>${to}`);
+    return moveRun(id, from, to);
+  };
+  const started = begun(await service.start(tripId, byTrain));
+  const run = repository.runs.get(started.runId);
+  assert.ok(run);
+  const events: PlanProgressEnvelope[] = [];
+  const outcomes: string[] = [];
+  for await (const envelope of service.follow(run, 0, new AbortController().signal)) {
+    events.push(envelope);
+    if (envelope.event.type !== "run.waiting") continue;
+    assert.equal(repository.runs.get(started.runId)?.status, "running");
+    const question = { questionId: envelope.event.question.id, choice: "改坐飞机" };
+    outcomes.push(await service.answer(tripId, started.runId, question));
+    // Once only, also from a second tab.
+    outcomes.push(await service.answer(tripId, started.runId, question));
+    release();
+  }
+  assert.deepEqual(outcomes, ["resumed", "not_waiting"]);
+  // One stream to the end: the run never waited in Postgres.
+  const finished = events.at(-1)?.event;
+  assert.equal(finished?.type === "run.finished" && finished.status, "succeeded");
+  assert.ok(events.some(({ event }) => event.type === "question.answered" && event.choice === "改坐飞机"));
+  assert.deepEqual(moves, []);
+  assert.equal(repository.versions[0].plan.draft.transfers?.[0].recommendation?.flightNo, "CA8559");
 });
 
 test("a run's working time leaves out every wait for an answer", () => {

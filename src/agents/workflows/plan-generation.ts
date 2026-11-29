@@ -13,8 +13,9 @@ import { addCityWeather, cityCentreLookup } from "@/agents/planner/spot-weather"
 import { dressDays } from "@/agents/planner/day-outfits";
 import { planStays, type StayDependencies } from "@/agents/planner/plan-stays";
 import { planFood } from "@/agents/planner/plan-food";
-import { whyNoOutfits } from "@/domain/plan/outfit";
-import { bigAreaStops } from "@/domain/plan/stays";
+import { type DayOutfit, whyNoOutfits } from "@/domain/plan/outfit";
+import { bigAreaStops, type CityStay } from "@/domain/plan/stays";
+import type { CityFood } from "@/domain/plan/food";
 import type { PlanSearchCall } from "@/platform/search/plan-search";
 import { draftCityDays } from "@/agents/planner/plan-days";
 import { planRoute, type PlanModelDependencies, type PlanUsage, type ReadyScope } from "@/agents/planner/plan-route";
@@ -96,15 +97,25 @@ type MapResult = { cities: CityResearch[]; status: "complete" | "stopped"; looku
 type RouteResult = MapResult & { plan: RoutedPlan; usage: PlanUsage };
 /** The legs to, between and back from the cities, carried until the draft can hold them (1.2106). */
 type Transfers = { transfers: TransferLeg[]; transferLookups: number };
-type TransferResult = RouteResult & Transfers;
-type DaysResult = MapResult & Transfers & { draft: PlanDraft; usage: PlanUsage };
-/** Where the validation loop stands: how many repair rounds ran, what moved, what it spent. */
-type VerifyResultState = DaysResult & {
+/** The days drafted; the route's plan is kept for the transport step, which runs beside the check (W1). */
+type DaysResult = RouteResult & { draft: PlanDraft };
+/** What the transport step adds, beside the check (W1): the legs, and only its own tokens. */
+type TransferOutput = Transfers & { usage: PlanUsage };
+type VerifyState = {
   verify: { round: number; done: boolean; moved: Moved[]; dropped: { day: number; spotId: string }[]; searches: number; checked: string[] };
 };
+type VerifyFactsResult = DaysResult & VerifyState;
+/** Where the validation loop stands, with the transport legs joined in: how many repair rounds ran, what moved, what it spent. */
+type VerifyResultState = VerifyFactsResult & Transfers;
 /** After the drive step: the draft carries its legs, and the lookups count toward the map's. */
 type DriveResultState = VerifyResultState & { driveLookups: number };
+/** What each of the three steps after the drive adds, side by side (W1): only its own part and tokens. */
+type OutfitsOutput = { outfits: DayOutfit[]; cities: CityResearch[]; dates: (string | null)[]; usage: PlanUsage };
+type StaysOutput = { stays: CityStay[]; usage: PlanUsage };
+type FoodOutput = { food: CityFood[]; usage: PlanUsage };
 type PhotosResult = DriveResultState & { dayPhotos: { day: number; image: PlaceImage }[] };
+
+const noUsage: PlanUsage = { inputTokens: 0, outputTokens: 0 };
 
 /**
  * Each run's Tianditu stop, shared by its cities (1.2116): the first failed lookup in any city stops
@@ -215,7 +226,7 @@ export function stageSummary(stepId: string, output: unknown): { stage: PlanStag
       return { stage, summary: { cities: plan.route.cities.length, days: plan.frames.length } };
     }
     case "transfers": {
-      const { transfers, transferLookups } = output as TransferResult;
+      const { transfers, transferLookups } = output as TransferOutput;
       return { stage, summary: {
         legs: transfers.length,
         estimated: transfers.filter(({ estimate }) => estimate.status === "estimated").length,
@@ -248,24 +259,23 @@ export function stageSummary(stepId: string, output: unknown): { stage: PlanStag
       return { stage, summary: { legs: draft.legs?.length ?? 0, lookups: driveLookups } };
     }
     case "outfit": {
-      const { draft, cities } = output as DriveResultState;
-      const outfits = draft.outfits ?? [];
+      const { outfits, cities, dates } = output as OutfitsOutput;
       const summary: Record<string, number> = { days: outfits.length, extras: outfits.reduce((sum, { extras }) => sum + extras.length, 0) };
       // None at all: say why on the progress line (2026-11-22), as a 1 under the reason's key.
-      if (outfits.length === 0 && draft.days.length > 0) {
-        summary[whyNoOutfits(draft.days.map(({ date }) => date), cities.flatMap(({ spots }) => spots.map(({ weather }) => weather)))] = 1;
+      if (outfits.length === 0 && dates.length > 0) {
+        summary[whyNoOutfits(dates, cities.flatMap(({ spots }) => spots.map(({ weather }) => weather)))] = 1;
       }
       return { stage, summary };
     }
     case "stays": {
-      const stays = (output as DriveResultState).draft.stays ?? [];
+      const { stays } = output as StaysOutput;
       return { stage, summary: {
         cities: stays.length, found: stays.filter(({ status }) => status === "found").length,
         picks: stays.filter((stay) => stay.status === "found" && stay.recommended !== null).length,
       } };
     }
     case "food": {
-      const food = ((output as DriveResultState).draft.food ?? []).flatMap((city) => (city.status === "found" ? [city] : []));
+      const food = (output as FoodOutput).food.flatMap((city) => (city.status === "found" ? [city] : []));
       return { stage, summary: {
         dishes: food.reduce((sum, { dishes }) => sum + dishes.length, 0),
         restaurants: food.reduce((sum, { restaurants }) => sum + restaurants.length, 0),
@@ -444,8 +454,8 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
    */
   const transferStep = createStep({
     id: transferStepId,
-    inputSchema: z.custom<RouteResult>(),
-    outputSchema: z.custom<TransferResult>(),
+    inputSchema: z.custom<DaysResult>(),
+    outputSchema: z.custom<TransferOutput>(),
     stateSchema: runState,
     // Everything found before asking is kept, so the answer decides the legs without new searches.
     suspendSchema: z.object({
@@ -464,10 +474,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
         const transfers = applyTransport(pause.legs, pause.findings, state.handoff.locale,
           { legs: pause.askedLegs, choice: transportAnswerOf(resumeData.choice) });
         await flush();
-        return {
-          ...inputData, transfers, transferLookups: pause.transferLookups,
-          usage: addUsage(inputData.usage, suspendData.usage),
-        };
+        return { transfers, transferLookups: pause.transferLookups, usage: suspendData.usage };
       }
       const scope = scopeOf(state);
       const legs = transferLegs(inputData.plan.frames, state.handoff.tripState.origin, scope.mode);
@@ -501,17 +508,16 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
       }
       await flush();
       return {
-        ...inputData,
         transfers: transport?.legs ?? outcome.legs,
         transferLookups: outcome.lookups,
-        usage: transport ? addUsage(inputData.usage, transport.usage) : inputData.usage,
+        usage: transport?.usage ?? noUsage,
       };
     },
   });
 
   const daysStep = createStep({
     id: "plan-days",
-    inputSchema: z.custom<TransferResult>(),
+    inputSchema: z.custom<RouteResult>(),
     outputSchema: z.custom<DaysResult>(),
     stateSchema: runState,
     execute: async ({ inputData, state, writer }) => {
@@ -546,10 +552,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
       const allocation = { mode: scope.mode, totalDays: scope.totalDays, frames: plan.frames, route: plan.route };
       const draft = finishDraft(allocation, routedCards, [...days].sort((left, right) => left.day - right.day));
       await flush();
-      return {
-        cities: inputData.cities, status: inputData.status, lookups: inputData.lookups, draft, usage,
-        transfers: inputData.transfers, transferLookups: inputData.transferLookups,
-      };
+      return { cities: inputData.cities, status: inputData.status, lookups: inputData.lookups, plan, draft, usage };
     },
   });
 
@@ -582,7 +585,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
   const verifyFactsStep = createStep({
     id: "verify-facts",
     inputSchema: z.custom<DaysResult>(),
-    outputSchema: z.custom<VerifyResultState>(),
+    outputSchema: z.custom<VerifyFactsResult>(),
     stateSchema: runState,
     execute: async ({ inputData, state, writer }) => {
       const { emit, flush } = emitter(writer);
@@ -760,7 +763,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
   const outfitsStep = createStep({
     id: "day-outfits",
     inputSchema: z.custom<DriveResultState>(),
-    outputSchema: z.custom<DriveResultState>(),
+    outputSchema: z.custom<OutfitsOutput>(),
     stateSchema: runState,
     execute: async ({ inputData, state, writer }) => {
       const { emit, flush } = emitter(writer);
@@ -785,12 +788,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
       const result = await dressDays(state.handoff, inputData.draft.days, cardsOf(cities), deps.planModel);
       for (const outfit of result.outfits) emit({ type: "day.outfit", outfit });
       await flush();
-      return {
-        ...inputData,
-        cities,
-        draft: result.outfits.length > 0 ? { ...inputData.draft, outfits: [...result.outfits] } : inputData.draft,
-        usage: addUsage(inputData.usage, result.usage),
-      };
+      return { outfits: [...result.outfits], cities, dates: inputData.draft.days.map(({ date }) => date), usage: result.usage };
     },
   });
 
@@ -801,21 +799,17 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
   const staysStep = createStep({
     id: "plan-stays",
     inputSchema: z.custom<DriveResultState>(),
-    outputSchema: z.custom<DriveResultState>(),
+    outputSchema: z.custom<StaysOutput>(),
     stateSchema: runState,
     execute: async ({ inputData, state, writer }) => {
-      if (!deps.hotels) return inputData;
+      if (!deps.hotels) return { stays: [], usage: noUsage };
       const { emit, flush } = emitter(writer);
       const result = await planStays(state.handoff, inputData.draft.days, cardsOf(inputData.cities), deps.hotels, deps.planModel, deps.now,
         ({ city, near, done, total }) => emit({ type: "stage.activity", stage: "stays", activity: { kind: "hotels", city, near, done, total } }),
         bigAreaStops(inputData.draft.legs ?? []), stayAreaPoints(inputData.cities));
       for (const stay of result.stays) emit({ type: "stay.ready", stay });
       await flush();
-      return {
-        ...inputData,
-        draft: result.stays.length > 0 ? { ...inputData.draft, stays: result.stays } : inputData.draft,
-        usage: addUsage(inputData.usage, result.usage),
-      };
+      return { stays: [...result.stays], usage: result.usage };
     },
   });
 
@@ -827,7 +821,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
   const foodStep = createStep({
     id: "plan-food",
     inputSchema: z.custom<DriveResultState>(),
-    outputSchema: z.custom<DriveResultState>(),
+    outputSchema: z.custom<FoodOutput>(),
     stateSchema: runState,
     execute: async ({ inputData, state, writer }) => {
       const { emit, flush } = emitter(writer);
@@ -837,11 +831,7 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
         bigAreaStops(inputData.draft.legs ?? []));
       for (const food of result.food) emit({ type: "food.ready", food });
       await flush();
-      return {
-        ...inputData,
-        draft: result.food.length > 0 ? { ...inputData.draft, food: result.food } : inputData.draft,
-        usage: addUsage(inputData.usage, result.usage),
-      };
+      return { food: [...result.food], usage: result.usage };
     },
   });
 
@@ -906,16 +896,40 @@ export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
     .then(loadScope)
     .foreach(researchCityStep, { concurrency: cityConcurrency })
     .then(mapCheck)
+    // The Plan Agent: the route, then each city's days (W1, 2026-11-29: together, before anything fans out).
     .then(routeStep)
-    .then(transferStep)
     .then(daysStep)
-    .then(verifyFactsStep)
+    // The check and the transport side by side: the transport needs only the cities, which the check never
+    // changes. The transport may pause to ask; the check still finishes, and only the transport resumes.
+    .parallel([verifyFactsStep, transferStep])
+    .map(async ({ inputData }): Promise<VerifyResultState> => {
+      const facts = inputData[verifyFactsStep.id] as VerifyFactsResult;
+      const transport = inputData[transferStep.id] as TransferOutput;
+      return { ...facts, transfers: transport.transfers, transferLookups: transport.transferLookups, usage: addUsage(facts.usage, transport.usage) };
+    })
     // The validation loop: repair and re-check until nothing is closed, at most maxRepairRounds rounds.
     .dountil(verifyRepairStep, async ({ inputData }) => inputData.verify.done)
+    // The days are final from here: the drive legs once, then what to wear, where to stay and what to eat side by side.
     .then(driveStep)
-    .then(outfitsStep)
-    .then(staysStep)
-    .then(foodStep)
+    .parallel([outfitsStep, staysStep, foodStep])
+    .map(async ({ inputData, getStepResult }): Promise<DriveResultState> => {
+      const drive = getStepResult(driveStep) as DriveResultState;
+      const outfits = inputData[outfitsStep.id] as OutfitsOutput;
+      const stays = inputData[staysStep.id] as StaysOutput;
+      const food = inputData[foodStep.id] as FoodOutput;
+      return {
+        ...drive,
+        // The outfits step may have asked a lost forecast again; its cities carry it.
+        cities: outfits.cities,
+        draft: {
+          ...drive.draft,
+          ...(outfits.outfits.length > 0 ? { outfits: outfits.outfits } : {}),
+          ...(stays.stays.length > 0 ? { stays: stays.stays } : {}),
+          ...(food.food.length > 0 ? { food: food.food } : {}),
+        },
+        usage: [outfits.usage, stays.usage, food.usage].reduce(addUsage, drive.usage),
+      };
+    })
     .then(photosStep)
     .then(saveStep)
     .commit();

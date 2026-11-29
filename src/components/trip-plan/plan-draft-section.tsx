@@ -424,13 +424,19 @@ function LiveRun({ tripId, runId, text, locale, onDone, onFailed, onAnswered }: 
 
   useEffect(() => {
     const source = new EventSource(planRunEventsUrl(tripId, runId, after));
+    // The question comes while the check still works (W1), so the stream stays open after it; the
+    // server ends it once the run pauses, and then the page waits for the answer, not reconnecting.
+    let asking = false;
     source.onmessage = (message: MessageEvent<string>) => {
       const envelope = parseProgressMessage(message.data, runId);
       if (!envelope) return;
       dispatch(envelope);
-      // Over, or paused for an answer: the server ends the stream, so do not reconnect.
-      if (envelope.event.type === "run.finished" || envelope.event.type === "run.waiting") source.close();
+      if (envelope.event.type === "run.waiting") asking = true;
+      if (envelope.event.type === "question.answered") asking = false;
+      // Over: the server ends the stream, so do not reconnect.
+      if (envelope.event.type === "run.finished") source.close();
     };
+    source.onerror = () => { if (asking) source.close(); };
     return () => source.close();
   }, [after, runId, tripId]);
 

@@ -14,6 +14,7 @@ import {
   planProgressEventSchema,
   type PlanProgressEnvelope,
   type PlanProgressEvent,
+  type PlanQuestion,
   type PlanRunErrorCode,
   type PlanStage,
   type QuestionStep,
@@ -51,6 +52,29 @@ const startsKey = Symbol.for("meri.planRunStarts");
 const globals = globalThis as unknown as Record<symbol, unknown>;
 const activeRuns = (globals[busKey] ??= new Map()) as PlanRunBus;
 const startingRuns = (globals[startsKey] ??= new Map()) as Map<string, Promise<PlanRunStart>>;
+/**
+ * Answers that came while the run was still working (W1, 2026-11-29): the transport question is
+ * asked beside the check, so the run pauses only once the check is done. The answer waits here and
+ * the run goes on the moment it pauses, without ever waiting in Postgres. In memory: a run lives in
+ * this process, and a restart interrupts it anyway.
+ */
+const heldKey = Symbol.for("meri.planRunHeldAnswers");
+type PreparedAnswer = { readonly step: QuestionStep; readonly resume: RouteResume };
+const heldAnswers = (globals[heldKey] ??= new Map()) as Map<string, Promise<PreparedAnswer>>;
+
+/**
+ * The question each run last took an answer to, so a second answer, also from a second tab, is
+ * refused before the resumed step has written question.answered.
+ */
+const answeredKey = Symbol.for("meri.planRunAnsweredQuestions");
+const answeredQuestions = (globals[answeredKey] ??= new Map()) as Map<string, string>;
+
+/** The held answer, taken once: whoever takes it, the pausing run or the answer, goes on with it. */
+function takeHeld(runId: string): Promise<PreparedAnswer> | undefined {
+  const held = heldAnswers.get(runId);
+  heldAnswers.delete(runId);
+  return held;
+}
 
 export type PlanRunStart =
   | { readonly status: "ready"; readonly runId: string; readonly version: PlanVersion }
@@ -353,20 +377,47 @@ export class PlanRunService {
   async answer(tripId: string, runId: string, answer: PlanAnswer): Promise<PlanAnswerOutcome> {
     const run = await this.deps.repository.findRun(tripId, runId);
     if (!run) return "not_found";
-    if (run.status !== "suspended") return "not_waiting";
-    const events = await this.deps.repository.listEvents(runId, 0);
+    // Still working: the question may already be out while the check beside it finishes (W1).
+    const early = run.status === "running";
+    if (run.status !== "suspended" && !early) return "not_waiting";
+    // A run still working has its newest events in memory; they reach the database a moment later.
+    const events = early ? [...(activeRuns.get(runId)?.events ?? [])] : await this.deps.repository.listEvents(runId, 0);
     const waiting = events.findLast(({ event }) => event.type === "run.waiting");
     const question = waiting?.event.type === "run.waiting" ? waiting.event.question : null;
-    if (!waiting || !question || question.id !== answer.questionId) return "wrong_question";
+    if (!waiting || !question) return early ? "not_waiting" : "wrong_question";
+    if (question.id !== answer.questionId) return "wrong_question";
+    // Answered already in this run: once by the step itself, or held here.
+    if (answeredQuestions.get(runId) === question.id) return "not_waiting";
+    if (events.some(({ event }) => event.type === "question.answered" && event.questionId === question.id)) return "not_waiting";
     const choice = "choice" in answer ? answer.choice : null;
     const option = choice === null ? null : question.options.find(({ label }) => label === choice) ?? null;
     if (choice !== null && !option) return "wrong_question";
     // The transport question offers options only: the train, the flight, or Meri's choice (1.2112).
     const step: QuestionStep = question.step ?? routeStepId;
     if ("text" in answer && step !== routeStepId) return "wrong_question";
+    if (early) {
+      // Set before any wait, so the pausing run sees it.
+      answeredQuestions.set(runId, question.id);
+      const prepared = this.prepareAnswer(run, question, option, answer, step);
+      heldAnswers.set(runId, prepared);
+      await prepared;
+      // The run paused while the answer was being prepared and did not see it: go on from the pause.
+      if (!activeRuns.has(runId) && takeHeld(runId)) return this.resumeFromPause(run, prepared);
+      // Otherwise the run takes it when it pauses; see execute.
+      return "resumed";
+    }
     // Claimed in the database, so a second answer or a second tab cannot resume it twice.
     if (!await this.deps.repository.moveRun(runId, "suspended", "running")) return "not_waiting";
+    answeredQuestions.set(runId, question.id);
+    const prepared = await this.prepareAnswer(run, question, option, answer, step);
+    await this.startResume(run, prepared, events);
+    return "resumed";
+  }
 
+  /** The answer as the run resumes with it; a chosen or written preference is saved first. */
+  private async prepareAnswer(
+    run: PlanRun, question: PlanQuestion, option: PlanQuestion["options"][number] | null, answer: PlanAnswer, step: QuestionStep,
+  ): Promise<PreparedAnswer> {
     const answeredAt = this.now();
     let preference: PlanPreference | null = option && {
       id: this.newId(), label: option.label, kind: option.kind, pace: paceFor(option.kind, option.pace),
@@ -383,20 +434,31 @@ export class PlanRunService {
         source: "question", messageId: null, createdAt: answeredAt.toISOString(),
       };
     }
-    if (preference) await this.savePreference(tripId, preference);
-    activeRuns.set(runId, { events: [...events], listeners: new Set() });
+    if (preference) await this.savePreference(run.tripId, preference);
+    return { step, resume: { choice: option?.label ?? ("text" in answer ? answer.text : null), preference, leaveOut } };
+  }
+
+  /** A run waiting in Postgres goes on with an answer held while it worked, once it is claimed. */
+  private async resumeFromPause(run: PlanRun, held: Promise<PreparedAnswer>): Promise<PlanAnswerOutcome> {
+    const prepared = await held;
+    if (!await this.deps.repository.moveRun(run.id, "suspended", "running")) return "not_waiting";
+    await this.startResume(run, prepared, await this.deps.repository.listEvents(run.id, 0));
+    return "resumed";
+  }
+
+  private async startResume(run: PlanRun, prepared: PreparedAnswer, events: readonly PlanProgressEnvelope[]): Promise<void> {
+    activeRuns.set(run.id, { events: [...events], listeners: new Set() });
     void this.execute(run, {
       kind: "resume",
-      step,
-      resume: { choice: option?.label ?? ("text" in answer ? answer.text : null), preference, leaveOut },
+      step: prepared.step,
+      resume: prepared.resume,
       lastSeq: events.at(-1)?.seq ?? 0,
       // The time already spent working, without the wait for the answer.
       activeMs: workingMs(events, Date.parse(run.startedAt)),
     }).catch((error: unknown) => {
-      logger.error({ runId, error: serializeError(error) }, "Plan run could not finish");
-      activeRuns.delete(runId);
+      logger.error({ runId: run.id, error: serializeError(error) }, "Plan run could not finish");
+      activeRuns.delete(run.id);
     });
-    return "resumed";
   }
 
   /** The answer joins the trip's preferences, like one added on the plan page, while there is room. */
@@ -515,6 +577,19 @@ export class PlanRunService {
     }
 
     const durationMs = Math.round(performance.now() - startedAt) + (segment.kind === "resume" ? segment.activeMs : 0);
+    // Answered while the check was still working (W1): go on at once, so the run never waits and the page keeps its stream.
+    const held = suspended ? takeHeld(run.id) : undefined;
+    const prepared = held && await held.catch(() => null);
+    if (prepared) {
+      await saving;
+      logger.info({ runId: run.id, tripId: run.tripId, durationMs }, "Plan run going on with an answer given while it worked");
+      void this.execute(run, { kind: "resume", step: prepared.step, resume: prepared.resume, lastSeq: seq, activeMs: durationMs })
+        .catch((error: unknown) => {
+          logger.error({ runId: run.id, error: serializeError(error) }, "Plan run could not finish");
+          activeRuns.delete(run.id);
+        });
+      return;
+    }
     if (suspended) {
       // The step already sent run.waiting; the run waits in Postgres, not in this process.
       try {
@@ -526,8 +601,16 @@ export class PlanRunService {
       logger.info({ runId: run.id, tripId: run.tripId, durationMs }, "Plan run waiting for an answer");
       for (const listener of active?.listeners ?? []) listener.onClose();
       activeRuns.delete(run.id);
+      // An answer that came while the run was pausing goes on from the pause.
+      const late = takeHeld(run.id);
+      if (late) void this.resumeFromPause(run, late).catch((error: unknown) => {
+        logger.error({ runId: run.id, error: serializeError(error) }, "Plan run could not go on with its answer");
+      });
       return;
     }
+    // Finished or failed with an answer still held: nothing is left to resume.
+    heldAnswers.delete(run.id);
+    answeredQuestions.delete(run.id);
     const status = output ? "succeeded" : "failed";
     // A run that failed on Meri's side gives the address its turn back (step 3), as it does the visitor.
     if (status === "failed") {

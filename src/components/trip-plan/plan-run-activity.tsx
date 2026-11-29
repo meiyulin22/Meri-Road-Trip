@@ -228,7 +228,8 @@ function StageRow({ stage, view, text, locale, now, open, onToggle }: {
   }
   if (stage.status === "running") {
     const stopped = view.finished !== null;
-    const waiting = !stopped && view.question !== null;
+    // Only the stage that asked waits; the check beside the transport question keeps working (W1).
+    const waiting = !stopped && view.question !== null && stage.stage === askingStage(view.question);
     return (
       <li className={styles.row} data-status={stopped ? "stopped" : waiting ? "waiting" : "running"} aria-current={stopped ? undefined : "step"}>
         <span className={styles.mark} aria-hidden="true">{stopped ? "×" : waiting ? "?" : <span className={styles.spinner}>✻</span>}</span>
@@ -303,15 +304,22 @@ function stageDetails(stage: PlanStage, view: ProgressView, text: Copy): string[
 const questionCopy = {
   en: {
     eyebrow: "A quick question first", skip: "You decide", failed: "That didn’t go through. Try again.",
+    received: "Got it. Meri goes on as soon as the current check is done.",
     own: "Or tell Meri what you’d like", ownPlaceholder: "e.g. less time in Dali, an extra day in Shangri-La", send: "Send",
   },
   zh: {
     eyebrow: "Meri 想先问一句", skip: "你来定", failed: "没有发送成功，请再试一次。",
+    received: "收到了，手上的核实一完成就接着排。",
     own: "或者告诉 Meri 你的想法", ownPlaceholder: "例：大理少待，香格里拉多一天", send: "发送",
   },
 } as const;
 
 /** An option's label, null to let Meri decide, or the traveller's own words (1.2018). */
+/** The stage whose step asked: the route, or the transport legs (1.2112). */
+export function askingStage(question: Pick<PlanQuestion, "step">): PlanStage {
+  return question.step === "transfer-legs" ? "transfers" : "route";
+}
+
 export type QuestionAnswer = { readonly choice: string | null } | { readonly text: string };
 
 /**
@@ -327,11 +335,13 @@ export function PlanQuestionCard({ question, onAnswer }: {
   const text = questionCopy[locale];
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Answered while the run still works: the card stays until the run takes the answer (W1).
+  const [received, setReceived] = useState(false);
   const [own, setOwn] = useState("");
   const send = (answer: QuestionAnswer) => {
     setSending(true);
     setFailed(false);
-    onAnswer(answer).catch(() => {
+    onAnswer(answer).then(() => setReceived(true), () => {
       setFailed(true);
       setSending(false);
     });
@@ -369,6 +379,7 @@ export function PlanQuestionCard({ question, onAnswer }: {
         </div>
       </form>}
       {failed ? <p className={styles.questionError} role="alert">{text.failed}</p> : null}
+      {received ? <p className={styles.ownLabel} role="status">{text.received}</p> : null}
     </section>
   );
 }

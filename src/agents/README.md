@@ -611,14 +611,38 @@ plan-generation   input { runId, tripId, handoff }   state { handoff, scope, def
   .then(map-check)                        since 1.2116 each city locates inside research-city; this step sums it up
   .then(plan-route)                       planRoute, with each city's weather and the detour guard (1.2117)
   .then(plan-days)                        draftCityDays per city in route order, then finishDraft
-  (validation stage: verify-facts, dountil verify-repair; see below)
+  .parallel([verify-facts, transfer-legs]) the check and the transport agent at once (W1, 1.2230)
+  .map(...)                               the check's result plus the transfers
+  .dountil(verify-repair, ...)            the validation stage's repair loop; see below
   .then(drive-legs)                       transport/legs.ts: walk or drive between neighbouring stops (1.2102–1.2103)
-  .then(day-outfits)                      dressDays: what to wear each day with a forecast (1.2117 outfit)
-  .then(plan-stays)                       planStays: where to stay in each city, when hotel search is on (1.2117 stays)
-  .then(plan-food)                        planFood: what to eat in each city (1.2117 food)
+  .parallel([day-outfits, plan-stays, plan-food])
+                                          dressDays (1.2117 outfit), planStays (when hotel search is on), planFood
+  .map(...)                               the three joined into the draft
   .then(day-photos)                       dayPhotos from the local catalog only
   .then(save-plan)                        a new plan version
 ```
+
+**What runs at once (W1, 1.2230).** The route and the days stay one after the other: the days
+need the route. Once the days are drafted, the check and the transport agent need only the
+days and the route, so they run together; the repair loop waits for both, then the drive legs
+run once on the repaired days. Outfits, hotels and food need only the final days, so they run
+together after the drive legs. merlin chose this over also running food beside the check
+(2026-11-29): a repair can swap a stop, and food and outfits then would have been built on the
+old days; the check finishing first keeps everything after it accurate, at about 30 s less
+saving. Parallel steps return only what they add, and each `.map` joins them by step id.
+
+**Answering while the check works.** The transport question is now asked beside the check, so
+the run pauses only once the check is done too (Mastra suspends a parallel block when its other
+branch has finished). An answer that comes in between is held in memory by the run service
+(`heldAnswers`, a promise per run, set before any wait) and the run goes on with it the moment it
+pauses, without moving to `suspended`, so the page keeps its stream. An answer that comes while the
+run is pausing is taken after the pause and resumes it as usual; whichever side takes the held
+answer goes on with it, and `moveRun` in Postgres still decides who resumes a paused run. One
+answer per question: the run service remembers which question each run last took an answer to,
+so a second answer, also from another tab, gets `not_waiting`. The page keeps its stream open after
+`run.waiting`, closes it when the server ends it while the question waits, and reconnects after
+the answer; the question card says it got the answer until the run takes it, and only the stage
+that asked shows "waiting".
 
 Dependencies are injected (`createPlanGenerationWorkflow(deps)`): tests pass fakes, and
 [index.ts](index.ts) registers the workflow with the real providers, built on first use.
@@ -775,7 +799,7 @@ repaired before it is saved. The stage has room for more checkers (weather and d
 next) and, later, a reviewer agent; today it has one checker.
 
 ```text
-plan-days → verify-facts → dountil(verify-repair, until nothing is closed or 2 rounds) → drive-legs → day-photos
+plan-days → parallel(verify-facts, transfer-legs) → dountil(verify-repair, until nothing is closed or 2 rounds) → drive-legs → …
 ```
 
 1. **Collect facts** ([verify-spots.ts](planner/verify-spots.ts)). Every scheduled stop, then two
