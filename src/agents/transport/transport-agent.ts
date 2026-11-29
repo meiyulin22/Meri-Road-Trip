@@ -13,7 +13,7 @@ import type {
 import { type AskedLeg, longTrainMinutes, mentionsTravelMode, type TransportAnswer, transportQuestion } from "@/domain/plan/transport-question";
 import { type FlightAnswer, type FlightSearch, type HubAnswer, variflightFen, yuan } from "@/platform/flight/variflight";
 import type { createMoonshotChatModelFromEnvironment } from "@/platform/llm/moonshot-chat-model";
-import type { DecisionProvider } from "@/domain/decision/typed-decision";
+import { type DecisionProvider, type DecisionTrace, noDecision } from "@/domain/decision/typed-decision";
 import { readTicketAnswers, type TicketLeg, ticketRequest } from "@/domain/plan/ticket-decision";
 import type { TicketDecider } from "@/platform/decision/decision-from-environment";
 import { logger } from "@/platform/observability/logger";
@@ -54,16 +54,7 @@ export type TransportDependencies = {
 };
 
 /** Who picked the tickets of one run, and why Kimi did when Jev was asked first. */
-export type TicketDecisionTrace = {
-  readonly engine: "kimi" | DecisionProvider | "code" | "none";
-  readonly durationMs: number;
-  /** Why Jev's answer was not used: a decision failure or a reason from readTicketAnswers. */
-  readonly fallback: string | null;
-  /** The lowest probability among Jev's picks, when they were used. */
-  readonly lowestConfidence: number | null;
-  /** Jev's tokens; free for now and not in `usage`, which counts Kimi's. */
-  readonly jevInputTokens: number;
-};
+export type TicketDecisionTrace = DecisionTrace;
 
 export type TransportInput = {
   /** How the traveller chose to travel; it binds setting off and heading home only. */
@@ -797,8 +788,6 @@ async function findTransport(
   };
   return { findings, searches, flightSearches, variflightFen: spentFen, usage, decision };
 }
-
-const noDecision: TicketDecisionTrace = { engine: "none", durationMs: 0, fallback: null, lowestConfidence: null, jevInputTokens: 0 };
 
 type JevPick =
   | { readonly ok: true; readonly engine: DecisionProvider; readonly picks: readonly LegPick[]; readonly lowestConfidence: number | null; readonly inputTokens: number }

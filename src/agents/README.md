@@ -1130,6 +1130,17 @@ decision port phase 2 (spot scores, route choice) can reuse. Not yet evaluated: 
 comparison (Kimi, a quickest-first rule, Jev with Kimi fallback) comes next, and its numbers decide
 the thresholds and whether to turn it on.
 
+**Hotels (J1, 2026-11-29).** The same pattern for the hotel a stay. Only when the traveller gave
+a lodging preference, as for Kimi's pick, [stay-decision](../domain/plan/stay-decision.ts) lists
+each stay's hotels (at most 20) with their stars, rate, distance, tags and amenities, plus what code
+computed: the rate above the cheapest in the same currency and the metres beyond the nearest. One
+`choice` per stay with two or more hotels; a single hotel is code's pick. A pick at or above
+`JEV_STAY_MIN_CONFIDENCE` (0.5, lower than tickets because the probability spreads over more
+hotels) is kept with code's reason ("按你的住宿偏好挑的：4 星，每晚约 ¥480，离丽江古城约 200 米"); below
+it, an unknown hotel, or a failed request, Kimi's `stay_picks` runs as before. `planStays` returns
+and logs a `stays.decision` trace. `JEV_STEPS` (tickets, stays, spots, dishes; all when unset)
+turns Jev on step by step; spots and dishes are not built yet.
+
 ### Evaluation (1.2014)
 
 [scripts/eval-plan.ts](../../scripts/eval-plan.ts) runs the cases in

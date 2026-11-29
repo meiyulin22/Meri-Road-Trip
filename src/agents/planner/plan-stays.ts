@@ -5,6 +5,9 @@ import type { PlanDay } from "@/domain/plan/plan-draft";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import type { SpotCard } from "@/domain/plan/spot-card";
 import { centralStops, type CityStay, type HotelDetail, type HotelOption, type StayAreaPoint, type StayBlock, lodgingPreferenceKinds, maxStayReasonLength, pickTiers, stayBlocks } from "@/domain/plan/stays";
+import { type DecisionTrace, noDecision } from "@/domain/decision/typed-decision";
+import { readStayAnswers, stayReason, stayRequest } from "@/domain/plan/stay-decision";
+import type { StayDecider } from "@/platform/decision/decision-from-environment";
 import { logger } from "@/platform/observability/logger";
 import { serializeError } from "@/platform/observability/serialize-error";
 import type { HotelSearch, HotelSearchAnswer } from "@/platform/hotel/rollinggo";
@@ -43,11 +46,25 @@ async function recommend(
   handoff: PlanHandoff,
   found: readonly { block: StayBlock; hotels: readonly HotelOption[] }[],
   deps: PlanModelDependencies,
-): Promise<{ picks: Map<string, { hotelId: number; reason: string }>; usage: PlanUsage }> {
+): Promise<{ picks: Map<string, { hotelId: number; reason: string }>; usage: PlanUsage; decision: DecisionTrace }> {
   const usage: PlanUsage = { inputTokens: 0, outputTokens: 0 };
   const picks = new Map<string, { hotelId: number; reason: string }>();
   const preferences = handoff.preferences.filter(({ kind }) => (lodgingPreferenceKinds as readonly string[]).includes(kind));
-  if (preferences.length === 0 || found.length === 0) return { picks, usage };
+  if (preferences.length === 0 || found.length === 0) return { picks, usage, decision: noDecision };
+  const startedAt = performance.now();
+  const elapsed = () => Math.round(performance.now() - startedAt);
+  let jevTried: { fallback: string; inputTokens: number } | null = null;
+  const stays = deps.jev?.stays;
+  if (stays) {
+    const jev = await pickWithJev(stays, found, preferences, handoff.locale);
+    if (jev.ok) {
+      const decision: DecisionTrace = { engine: stays.client.provider, durationMs: elapsed(), fallback: null, lowestConfidence: jev.lowestConfidence, jevInputTokens: jev.inputTokens };
+      logger.info({ event: "stays.decision", ...decision, stays: found.length }, "Stay hotels picked");
+      return { picks: new Map(jev.picks), usage, decision };
+    }
+    jevTried = { fallback: jev.fallback, inputTokens: jev.inputTokens };
+  }
+  let engine: DecisionTrace["engine"] = "none";
   try {
     const model = deps.model();
     const { output, usage: callUsage } = await generateText({
@@ -83,10 +100,36 @@ async function recommend(
       if (!stay || !stay.hotels.some(({ id }) => id === hotelId) || reason === "" || picks.has(stay.block.city)) continue;
       picks.set(stay.block.city, { hotelId, reason: reason.length > maxStayReasonLength ? reason.slice(0, maxStayReasonLength - 1) + "…" : reason });
     }
+    engine = "kimi";
   } catch (error) {
     logger.warn({ error: serializeError(error) }, "Stay pick failed; the cities keep their three tiers");
   }
-  return { picks, usage };
+  const decision: DecisionTrace = { engine, durationMs: elapsed(), fallback: jevTried?.fallback ?? null, lowestConfidence: null, jevInputTokens: jevTried?.inputTokens ?? 0 };
+  if (stays) logger.info({ event: "stays.decision", ...decision, stays: found.length }, "Stay hotels picked");
+  return { picks, usage, decision };
+}
+
+type JevStayPick =
+  | { readonly ok: true; readonly picks: ReadonlyMap<string, { hotelId: number; reason: string }>; readonly lowestConfidence: number | null; readonly inputTokens: number }
+  | { readonly ok: false; readonly fallback: string; readonly inputTokens: number };
+
+/** Jev's hotel a stay (J1): one request; a stay with a single hotel is code's pick; any doubt goes back to Kimi. */
+async function pickWithJev(
+  decider: StayDecider,
+  found: readonly { block: StayBlock; hotels: readonly HotelOption[] }[],
+  preferences: readonly { kind: string; quote: string }[],
+  locale: PlanHandoff["locale"],
+): Promise<JevStayPick> {
+  const choices = found.map(({ block, hotels }) => ({ city: block.city, near: block.near.name, nights: block.nights, hotels }));
+  const request = stayRequest(choices, preferences);
+  const single = new Map(choices.filter(({ hotels }) => hotels.length === 1)
+    .map(({ city, near, hotels }) => [city, { hotelId: hotels[0].id, reason: stayReason(hotels[0], near, locale) }] as const));
+  if (Object.keys(request.questions).length === 0) return { ok: true, picks: single, lowestConfidence: null, inputTokens: 0 };
+  const result = await decider.client.decide(request.state, request.questions);
+  if (!result.ok) return { ok: false, fallback: result.reason, inputTokens: 0 };
+  const read = readStayAnswers(request, result.answers, decider.minPickConfidence, locale);
+  if (!read.ok) return { ok: false, fallback: read.reason, inputTokens: result.inputTokens };
+  return { ok: true, picks: new Map([...single, ...read.picks]), lowestConfidence: read.lowestConfidence, inputTokens: result.inputTokens };
 }
 
 /**
@@ -107,7 +150,7 @@ export async function planStays(
   bigAreas: ReadonlySet<string> = new Set(),
   /** The guides' stay areas by "province|city" (RAG step 5). */
   stayAreas: ReadonlyMap<string, readonly StayAreaPoint[]> = new Map(),
-): Promise<{ stays: CityStay[]; usage: PlanUsage; calls: number }> {
+): Promise<{ stays: CityStay[]; usage: PlanUsage; calls: number; decision: DecisionTrace }> {
   const blocks = stayBlocks(days, cards, bigAreas, stayAreas);
   const maxStayRetries = 2;
   let calls = 0;
@@ -144,7 +187,7 @@ export async function planStays(
     found.push({ block, hotels: answer.hotels });
   }
 
-  const { picks, usage } = await recommend(handoff, found.filter(({ hotels }) => hotels.length > 0), model);
+  const { picks, usage, decision } = await recommend(handoff, found.filter(({ hotels }) => hotels.length > 0), model);
   const details = new Map<number, HotelDetail | null>();
   const detailOf = async (hotel: HotelOption) => {
     if (!details.has(hotel.id)) {
@@ -173,5 +216,5 @@ export async function planStays(
     const recommended = pick && pickedHotel ? { hotel: pickedHotel, detail: await detailOf(pickedHotel), reason: pick.reason } : null;
     stays.push({ ...block, status: "found", tiers, recommended, checkedAt });
   }
-  return { stays, usage, calls };
+  return { stays, usage, calls, decision };
 }

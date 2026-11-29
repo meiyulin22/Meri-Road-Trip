@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { defaultTicketThresholds } from "@/domain/plan/ticket-decision";
 
-import { ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
+import { defaultStayMinConfidence, jevStepsFrom, stayDeciderFrom, ticketDeciderFrom, ticketThresholdsFrom } from "./decision-from-environment";
 
 test("Kimi decides unless DECISION_PROVIDER names Jev and its key is set", () => {
   assert.equal(ticketDeciderFrom({}), null);
@@ -29,4 +29,16 @@ test("thresholds come from .env.local, and a value that is not a probability kee
   assert.deepEqual(ticketThresholdsFrom({ JEV_PICK_MIN_CONFIDENCE: "0.8", JEV_KEEP_TRAIN_BAND: "0.3, 0.7" }), { minPickConfidence: 0.8, keepTrainBand: [0.3, 0.7] });
   assert.deepEqual(ticketThresholdsFrom({ JEV_PICK_MIN_CONFIDENCE: "1.5", JEV_KEEP_TRAIN_BAND: "0.7,0.3" }), defaultTicketThresholds);
   assert.deepEqual(ticketThresholdsFrom({ JEV_KEEP_TRAIN_BAND: "half" }), defaultTicketThresholds);
+});
+
+test("JEV_STEPS turns Jev on step by step; unset means every step", () => {
+  const on = { DECISION_PROVIDER: "bocha-jev", BOCHA_API_KEY: "k" };
+  assert.deepEqual([...jevStepsFrom({})], ["tickets", "stays", "spots", "dishes"]);
+  assert.deepEqual([...jevStepsFrom({ JEV_STEPS: " Stays , dishes, nonsense" })], ["stays", "dishes"]);
+  assert.equal(ticketDeciderFrom({ ...on, JEV_STEPS: "stays" }), null);
+  assert.equal(stayDeciderFrom({ ...on, JEV_STEPS: "tickets" }), null);
+  assert.equal(stayDeciderFrom({ ...on })?.minPickConfidence, defaultStayMinConfidence);
+  assert.equal(stayDeciderFrom({ ...on, JEV_STAY_MIN_CONFIDENCE: "0.6" })?.minPickConfidence, 0.6);
+  // Kimi everywhere when Jev is off, whatever JEV_STEPS says.
+  assert.equal(stayDeciderFrom({ JEV_STEPS: "stays" }), null);
 });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
+import type { DecisionQuestion, DecisionResult } from "@/domain/decision/typed-decision";
 import type { PlanDay } from "@/domain/plan/plan-draft";
 import { createMoonshotChatModel } from "@/platform/llm/moonshot-chat-model";
 import { parseHotelSearch, type HotelSearch } from "@/platform/hotel/rollinggo";
@@ -103,4 +104,62 @@ test("no hotel around the middle stop: the next most central stops are searched,
   assert.deepEqual(searched, ["雨崩村", "梅里雪山", "飞来寺观景区"]);
   assert.equal(result.stays[0].status, "found");
   assert.equal(result.stays[0].near.name, "飞来寺观景区");
+});
+
+/** A Jev that picks the hotel `pick` (a catalog of IDs from the search) at `confidence`, and records the questions. */
+function jevPicking(pick: (questions: Readonly<Record<string, DecisionQuestion>>) => DecisionResult) {
+  const sent: Readonly<Record<string, DecisionQuestion>>[] = [];
+  return {
+    sent,
+    stays: { client: { provider: "bocha-jev" as const, model: "test", decide: async (_state: unknown, questions: Readonly<Record<string, DecisionQuestion>>) => {
+      sent.push(questions);
+      return pick(questions);
+    } }, minPickConfidence: 0.5 },
+  };
+}
+const choosing = (hotelId: number, confidence: number) => (questions: Readonly<Record<string, DecisionQuestion>>): DecisionResult => ({
+  ok: true, inputTokens: 700,
+  answers: new Map(Object.keys(questions).map((id) => [id, { type: "choice" as const, choice: `h${hotelId}`, probabilities: { [`h${hotelId}`]: confidence }, confidence }])),
+});
+const found = { search: async () => ({ status: "found" as const, hotels }), detail: async () => detail };
+
+test("with Jev on for stays, Jev picks the hotel and Kimi is not called; the reason is the hotel's own fields (J1)", async () => {
+  const trip = handoff(["丽江市"], fiveDays);
+  const target = hotels[1];
+  const jev = jevPicking(choosing(target.id, 0.8));
+  const result = await planStays(trip, days, cards, found, {
+    model: () => { throw new Error("Kimi is not asked when Jev is sure"); }, jev: { stays: jev.stays },
+  }, now);
+  assert.equal(jev.sent.length, 1);
+  const [stay] = result.stays;
+  assert.equal(stay.status === "found" && stay.recommended?.hotel.id, target.id);
+  assert.match(stay.status === "found" ? stay.recommended?.reason ?? "" : "", /^按你的住宿偏好挑的：/u);
+  assert.deepEqual([result.decision.engine, result.decision.fallback, result.decision.lowestConfidence], ["bocha-jev", null, 0.8]);
+});
+
+test("Jev unsure, wrong or failing: Kimi picks as before, and the trace keeps why", async () => {
+  const trip = handoff(["丽江市"], fiveDays);
+  for (const [reason, answer] of [
+    ["low_confidence", choosing(hotels[1].id, 0.2)],
+    ["invalid_answer", choosing(999_999_999, 0.9)],
+    ["timeout", () => ({ ok: false, reason: "timeout" }) as DecisionResult],
+  ] as const) {
+    const prompts: unknown[] = [];
+    const result = await planStays(trip, days, cards, found, {
+      model: answering({ stays: [{ city: "丽江市", hotelId: hotels[0].id, reason: "离古城近" }] }, prompts), jev: { stays: jevPicking(answer).stays },
+    }, now);
+    assert.equal(prompts.length, 1, reason);
+    assert.deepEqual([result.decision.engine, result.decision.fallback], ["kimi", reason]);
+    const [stay] = result.stays;
+    assert.equal(stay.status === "found" && stay.recommended?.reason, "离古城近");
+  }
+});
+
+test("no lodging preference: Jev is not asked either", async () => {
+  const jev = jevPicking(choosing(hotels[0].id, 0.9));
+  const result = await planStays({ ...handoff(["丽江市"], fiveDays), preferences: [] }, days, cards, found, {
+    model: () => { throw new Error("no model call without preferences"); }, jev: { stays: jev.stays },
+  }, now);
+  assert.equal(jev.sent.length, 0);
+  assert.equal(result.decision.engine, "none");
 });

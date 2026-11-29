@@ -23,7 +23,7 @@ import { createOpenMeteoForecast } from "@/platform/weather/open-meteo";
 import { createKimiSearchProFromEnvironment, type KimiSearchPro } from "@/platform/search/kimi-search-pro";
 import { createRollingGoHotels, hotelEnabled, rollinggoTools, sharedHotelBudget, type RollingGoHotels } from "@/platform/hotel/rollinggo";
 import type { WeatherForecast } from "@/platform/weather/weather-forecast";
-import { type TicketDecider, ticketDeciderFrom } from "@/platform/decision/decision-from-environment";
+import { jevClientFrom, type StayDecider, stayDeciderFrom, type TicketDecider, ticketDeciderFrom } from "@/platform/decision/decision-from-environment";
 import { createVariflightHubs, createVariflightSearch, flightEnabled, type FlightSearch, sharedFlightBudget, variflightTools, variflightTrainTools } from "@/platform/flight/variflight";
 
 import { rankCityPreferencesFromEnvironment, readCityCatalogFromEnvironment } from "@/platform/catalog/catalog-source";
@@ -47,7 +47,14 @@ let variflightRail: ReturnType<typeof createVariflightRail> | null = null;
 let flights: ReturnType<typeof createVariflightSearch> | null = null;
 let flightHubs: ReturnType<typeof createVariflightHubs> | null = null;
 /** Read once per server process, like the other providers: a change in .env.local takes effect on restart. */
-let tickets: { decider: TicketDecider | null } | null = null;
+let deciders: { tickets: TicketDecider | null; stays: StayDecider | null } | null = null;
+function jevDeciders() {
+  if (!deciders) {
+    const client = jevClientFrom();
+    deciders = { tickets: ticketDeciderFrom(process.env, client), stays: stayDeciderFrom(process.env, client) };
+  }
+  return deciders;
+}
 let planSearch: PlanSearch | null = null;
 let photos: ReturnType<typeof createPlacePhotoProvider> | null = null;
 
@@ -58,6 +65,7 @@ let photos: ReturnType<typeof createPlacePhotoProvider> | null = null;
 export function planGenerationDependencies(
   overrides: Partial<PlanGenerationDependencies> = {},
 ): PlanGenerationDependencies {
+  const jev = jevDeciders();
   return {
     // Bocha first, Kimi when Bocha fails or its day is spent; Kimi again when the agent wants a second look (1.2113 step 1).
     researchCity: (task, handoff, onProgress) => researchCity(task, handoff, {
@@ -69,7 +77,11 @@ export function planGenerationDependencies(
       catalogRankings: rankCityPreferencesFromEnvironment,
     }, onProgress),
     // Routing and choosing days reason harder on K3 (2026-11-22); other steps keep LLM_REASONING_EFFORT.
-    planModel: { model: createMoonshotChatModelFromEnvironment, decidingModel: createDecidingModelFromEnvironment },
+    planModel: {
+      model: createMoonshotChatModelFromEnvironment, decidingModel: createDecidingModelFromEnvironment,
+      // Jev picks the hotel a stay only with DECISION_PROVIDER on and stays in JEV_STEPS; Kimi otherwise and as its fallback (J1).
+      ...(jev.stays ? { jev: { stays: jev.stays } } : {}),
+    },
     verifySpots: (cards, options, onProgress) => verifySpots(cards, options, {
       search: (query, signal) => (planSearch ??= createPlanSearchFromEnvironment()).search(query, signal),
       deepSearch: (query, signal) => (planSearch ??= createPlanSearchFromEnvironment()).deep(query, signal),
@@ -136,7 +148,7 @@ export function planGenerationDependencies(
       } : {}),
       model: createMoonshotChatModelFromEnvironment,
       // Jev picks the tickets only with DECISION_PROVIDER=bocha-jev or typesafe; Kimi otherwise and as its fallback (2026-11-29).
-      ...((tickets ??= { decider: ticketDeciderFrom() }).decider ? { tickets: tickets.decider } : {}),
+      ...(jev.tickets ? { tickets: jev.tickets } : {}),
     },
     // The local catalog and photos already downloaded: no remote photo service is asked.
     findImage: (subject) => findPlaceImage(subject, photos ??= createPlacePhotoProvider()),

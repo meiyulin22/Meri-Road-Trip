@@ -61,3 +61,21 @@ export interface TypedDecision {
     signal?: AbortSignal,
   ): Promise<DecisionResult>;
 }
+
+/** The steps Jev may decide, each switched on with JEV_STEPS (2026-11-29). */
+export const jevSteps = ["tickets", "stays", "spots", "dishes"] as const;
+export type JevStep = (typeof jevSteps)[number];
+
+/** Who decided one step of a run, and why Kimi did when Jev was asked first; logged and returned for the evaluation. */
+export type DecisionTrace = {
+  readonly engine: "kimi" | DecisionProvider | "code" | "none";
+  readonly durationMs: number;
+  /** Why Jev's answer was not used: a decision failure or the reading's own reason. */
+  readonly fallback: string | null;
+  /** The lowest probability among Jev's picks, when they were used. */
+  readonly lowestConfidence: number | null;
+  /** Jev's tokens; free for now and not in a run's usage, which counts Kimi's. */
+  readonly jevInputTokens: number;
+};
+
+export const noDecision: DecisionTrace = { engine: "none", durationMs: 0, fallback: null, lowestConfidence: null, jevInputTokens: 0 };

@@ -4,16 +4,21 @@
 历史决策留在 [agent-planner/README.md](agent-planner/README.md)，当前行为留在
 [USER_FLOW_CURRENT.md](USER_FLOW_CURRENT.md)。只记真正要动手的事，不记想法。
 
-## 当前清单（2026-11-27）
+## 当前清单（2026-11-29）
+
+先把功能做完、只跑单元测试；花钱的实测放到 E 一次做完（merlin：先做完再测）。
 
 | # | 事项 | 为什么 | 成本 | 状态 |
 | --- | --- | --- | --- | --- |
+| J2 | Jev 给景点打分 | 排每天前给候选打 score，代码取前几名再交 Kimi 排时段，Kimi 要看的候选少了 | 免费（Jev） | 下一步 |
+| J3 | Jev 按忌口筛菜 | 目录菜只按收录数排序；「不吃辣」「不吃牛肉」时每道菜问一次是否冲突 | 免费（Jev） | 待做 |
+| W1 | 重排工作流 | Plan Agent 两步（定路线 → 排每天）放一起，行程定下后交通 ∥ 核实 ∥ 吃什么同时跑；交通暂停提问要和并行分支配好 | 免费 | 待做 |
 | B3 | 私有仓库补坐标等字段 | 住宿区和景点有坐标后可少查天地图 | — | 以后 |
 | C1 | 首页 3 个示范行程 | 展示用 | merlin 写内容 | 待做 |
 | D | 国内 VPS | 天地图工单问一句公网部署是否需企业开发者（原 T7，5 分钟，不阻塞）、ICP 备案、验证码（ALTCHA）、国内 Postgres + `db.ts` host 检查 + 4 处事务、天地图白名单、nginx X-Real-IP、服务器上测天气、密钥（含 `DASHSCOPE_API_KEY`）、SSH 隧道导入目录并填向量；clone 用镜像加速 + `--depth 1` + 稀疏检出跳过 `assets/`，见 [DEPLOY_BRIEF.md](DEPLOY_BRIEF.md) | — | 暂缓 |
-| E | 最后 | 统一评测一次（目录开/关、路线和选点的思考强度 low/high、Kimi 与 Jev、单 Agent 与多 Agent）；项目总结 | 先报价 | 最后 |
+| E | 最后 | 统一评测一次：冻结样本上对比 Kimi、简单规则、Jev 加 Kimi 回退（选票、酒店、景点、菜），定阈值、决定开不开 Jev；目录开/关、思考强度 low/high、单 Agent 与多 Agent；一次真实完整计划量总耗时；项目总结和面试稿 | 先报价 | 最后 |
 
-最近做完（细节见 [agents README](../src/agents/README.md) 和 [USER_FLOW_CURRENT.md](USER_FLOW_CURRENT.md)）：RAG 1–5 步（目录入库、调研先查目录、向量与关键词混合检索、Workspace 推荐城市、提示 / 怎么去 / 住宿区 / 攻略餐馆）；计划页模块化布局；住宿按地方分段；穿搭收成一行；Geist 本地字体；地图提示；西双版纳简称；核实逐个景点校验；点名景点的检索评测；目录 1438 条摘要改成 Meri 的口吻（B2，私有仓库补充文件，导入时合并）；目录景点和菜的 Wikimedia 小照片（B1，景点 322、菜 9）显示在计划页景点卡和菜卡上。
+最近做完（细节见 [agents README](../src/agents/README.md) 和 [USER_FLOW_CURRENT.md](USER_FLOW_CURRENT.md)）：RAG 1–5 步（目录入库、调研先查目录、向量与关键词混合检索、Workspace 推荐城市、提示 / 怎么去 / 住宿区 / 攻略餐馆）；计划页模块化布局；住宿按地方分段；穿搭收成一行；Geist 本地字体；地图提示；西双版纳简称；核实逐个景点校验；点名景点的检索评测；目录 1438 条摘要改成 Meri 的口吻（B2，私有仓库补充文件，导入时合并）；目录景点和菜的 Wikimedia 小照片（B1，景点 322、菜 9）显示在计划页景点卡和菜卡上；Jev 选票（第一阶段，`DECISION_PROVIDER`，默认 kimi，回退 Kimi）和选酒店（J1，`JEV_STEPS` 可逐步打开）。定路线保持 Kimi（merlin 2026-11-29）。
 
 ## 天地图的已知事实（2026-10-23 实测，不要重复调研）
 

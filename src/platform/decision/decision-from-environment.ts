@@ -1,4 +1,4 @@
-import type { TypedDecision } from "@/domain/decision/typed-decision";
+import { type JevStep, jevSteps, type TypedDecision } from "@/domain/decision/typed-decision";
 import { defaultTicketThresholds, type TicketThresholds } from "@/domain/plan/ticket-decision";
 import { logger } from "@/platform/observability/logger";
 
@@ -8,6 +8,15 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 /** What picks tickets when Jev is on: the client and the thresholds its answers must meet. */
 export type TicketDecider = { readonly client: TypedDecision; readonly thresholds: TicketThresholds };
+
+/** What picks a hotel a stay when Jev is on (J1). */
+export type StayDecider = { readonly client: TypedDecision; readonly minPickConfidence: number };
+
+/**
+ * Hotels spread the probability over more candidates than tickets do, so their starting threshold
+ * is lower; the evaluation sets both (2026-11-29).
+ */
+export const defaultStayMinConfidence = 0.5;
 
 const bochaJevBaseUrl = "https://jev.bocha.cn";
 
@@ -35,11 +44,24 @@ export function ticketThresholdsFrom(env: Environment): TicketThresholds {
 }
 
 /**
+ * JEV_STEPS: which steps Jev decides when it is on, comma-separated (tickets, stays, spots, dishes);
+ * unset means all of them. A step left out is decided by Kimi as before.
+ */
+export function jevStepsFrom(env: Environment): ReadonlySet<JevStep> {
+  const raw = env.JEV_STEPS?.trim();
+  if (!raw) return new Set(jevSteps);
+  const named = raw.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const known = named.filter((step): step is JevStep => (jevSteps as readonly string[]).includes(step));
+  if (known.length !== named.length) logger.warn({ variable: "JEV_STEPS" }, `JEV_STEPS names steps other than ${jevSteps.join(", ")}; those are ignored`);
+  return new Set(known);
+}
+
+/**
  * DECISION_PROVIDER (2026-11-29): kimi (the default, as before), bocha-jev (Bocha's Jev with
- * BOCHA_API_KEY) or typesafe (TYPESAFE_API_KEY and JEV_BASE_URL). Null means Kimi picks; so does a
+ * BOCHA_API_KEY) or typesafe (TYPESAFE_API_KEY and JEV_BASE_URL). Null means Kimi decides; so does a
  * provider without its key, with a warning, so a missing key never stops a plan.
  */
-export function ticketDeciderFrom(env: Environment = process.env): TicketDecider | null {
+export function jevClientFrom(env: Environment = process.env): TypedDecision | null {
   const provider = env.DECISION_PROVIDER?.trim().toLowerCase() || "kimi";
   if (provider === "kimi") return null;
   if (provider !== "bocha-jev" && provider !== "typesafe") {
@@ -53,5 +75,17 @@ export function ticketDeciderFrom(env: Environment = process.env): TicketDecider
     return null;
   }
   const model = env.JEV_MODEL?.trim() || (provider === "bocha-jev" ? "bocha-jev-v1" : "jev-latest");
-  return { client: createJevClient({ provider, baseUrl, apiKey, model }), thresholds: ticketThresholdsFrom(env) };
+  return createJevClient({ provider, baseUrl, apiKey, model });
+}
+
+/** The ticket pick's decider, or null when Jev is off or JEV_STEPS leaves tickets out. */
+export function ticketDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): TicketDecider | null {
+  if (!client || !jevStepsFrom(env).has("tickets")) return null;
+  return { client, thresholds: ticketThresholdsFrom(env) };
+}
+
+/** The hotel pick's decider (JEV_STAY_MIN_CONFIDENCE, default 0.5), or null when Jev is off for stays. */
+export function stayDeciderFrom(env: Environment = process.env, client: TypedDecision | null = jevClientFrom(env)): StayDecider | null {
+  if (!client || !jevStepsFrom(env).has("stays")) return null;
+  return { client, minPickConfidence: probability(env, "JEV_STAY_MIN_CONFIDENCE", defaultStayMinConfidence) };
 }
