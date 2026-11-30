@@ -80,10 +80,11 @@ const found = (...options: TrainOption[]): RailAnswer =>
   ({ status: "found", trains: { queriedDate: "2026-11-22", reference: false, checkedAt: "2026-11-17T08:00:00.000Z", options } });
 
 test("code decides which legs may be trains: a self-driver none, a flight choice only between cities (1.2108)", () => {
-  assert.deepEqual(trainCandidates(legs, input()).map(({ leg, fromCity, toCity, window, bound }) => [leg.kind, fromCity, toCity, window, bound]), [
-    ["outbound", "上海", "丽江", [0, 24], true],
-    ["between", "丽江", "大理", [6, 13], false],
-    ["return", "大理", "上海", [12, 24], true],
+  // The whole day is searched; the day's preferred hours go to the pick as a preference (C2, 2026-11-30).
+  assert.deepEqual(trainCandidates(legs, input()).map(({ leg, fromCity, toCity, window, preferred, bound }) => [leg.kind, fromCity, toCity, window, preferred, bound]), [
+    ["outbound", "上海", "丽江", [0, 24], [0, 24], true],
+    ["between", "丽江", "大理", [0, 24], [6, 13], false],
+    ["return", "大理", "上海", [0, 24], [12, 24], true],
   ]);
   assert.deepEqual(trainCandidates(legs, input({ choice: "drive" })), []);
   assert.deepEqual(trainCandidates(legs, input({ choice: "flight" })).map(({ leg }) => leg.kind), ["between"]);
@@ -98,7 +99,7 @@ test("the agent searches; a pick that names a listed train is kept with its reas
     model: fakeModel([1], { legs: [{ leg: 1, mode: "train", trainCode: "C378", reason: "中午出发，下午到大理" }] }),
   });
   assert.deepEqual(asked.map(({ fromCity, toCity, date, earliestHour, latestHour }) => [fromCity, toCity, date, earliestHour, latestHour]),
-    [["丽江", "大理", "2026-11-22", 6, 13]]);
+    [["丽江", "大理", "2026-11-22", 0, 24]]);
   const between = outcome.legs[1];
   assert.deepEqual(between.recommendation, { mode: "train", trainCode: "C378", flightNo: null, reason: "中午出发，下午到大理", by: "agent" });
   // The pick first, then the quickest, at most three.
@@ -667,4 +668,28 @@ test("Jev refused and Kimi's pick failing: code picks the quickest, and the trac
   });
   assert.deepEqual([outcome.decision.engine, outcome.decision.fallback], ["code", "rate_limited"]);
   assert.equal(outcome.legs[0].recommendation?.by, "code");
+});
+
+test("a long drive picked while a flight was found becomes the flight, by code (C2: think like a traveller)", async () => {
+  const longLegs = legs.map((leg) => leg.kind === "between"
+    ? { ...leg, estimate: { status: "estimated" as const, distanceKm: 900, durationMinutes: 720, path: [] } } : leg);
+  const { searchTrains } = rail(() => ({ status: "none" as const, queriedDate: "2026-11-22", reference: false }));
+  const outcome = await planTransport(longLegs, input({ choice: "auto" }), {
+    searchTrains,
+    searchFlights: async (search) => ({ status: "found", flights: { queriedDate: search.date, checkedAt: "2026-11-17T08:00:00.000Z", options: [{
+      flightNo: "MU5800", fromAirport: "丽江三义", toAirport: "大理", departs: "17:10", arrives: "18:00", arriveDayOffset: 0, durationMinutes: 50,
+      cabin: "经济舱", price: 400, seatsLeft: 9, charges: null, stopCity: null, codeshare: false,
+    }] } }),
+    model: fakeModelCalling([{ tool: "searchFlights", args: { leg: 1, fromCode: "LJG", toCode: "DLU" } }],
+      { legs: [{ leg: 1, mode: "drive", trainCode: null, flightNo: null, reason: "唯一航班不在出发时段内" }] }),
+  });
+  const between = outcome?.legs.find(({ kind }) => kind === "between");
+  assert.deepEqual([between?.recommendation?.mode, between?.recommendation?.flightNo, between?.recommendation?.by], ["flight", "MU5800", "code"]);
+
+  // A traveller who chose to drive themselves drives: nothing is searched, so nothing replaces the drive.
+  const selfDrive = await planTransport(longLegs, input({ choice: "drive" }), {
+    searchTrains: async () => { throw new Error("a self-driver's legs are not searched"); },
+    model: () => { throw new Error("no model for a self-driver"); },
+  });
+  assert.ok(!selfDrive || selfDrive.legs.every(({ recommendation }) => !recommendation || recommendation.mode === "drive"));
 });

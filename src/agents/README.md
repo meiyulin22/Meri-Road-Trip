@@ -801,6 +801,16 @@ their answers; one question past the limit is not sent (`too_large`) and the cal
 for any failure. A free probe showed the estimate runs about 13% under Jev's own count (25,470 against
 28,914), hence the margin. A stay question now lists at most eight hotels.
 
+**Departure hours are a preference (C2, 2026-11-30).** The north-west sample was told to drive 18 hours
+from 敦煌 to 西安: no train was found, and the one flight left at 16:35, outside the morning a change of city
+searched and asked for. Now every leg is searched for the whole day; the morning (or the afternoon on the
+way home) goes to the pick as `preferredDepartureHours`, and the prompt asks it to think like a traveller:
+take a train or flight, arriving late if need be, and drive only short legs or when nothing was found.
+Code guards it ([long-drive-guard.ts](../domain/plan/long-drive-guard.ts)): a drive over six hours is
+replaced by the quickest train, flight or flight-then-train found, `by: code`, with the reason written.
+A traveller who chose to drive is never searched, so nothing replaces their drive, nor a leg they switched
+themselves.
+
 ### The Plan-and-Execute planner (P1, 2026-11-29)
 
 `PLANNER_MODE=plan-execute` runs [workflows/plan-execute.ts](workflows/plan-execute.ts) instead of

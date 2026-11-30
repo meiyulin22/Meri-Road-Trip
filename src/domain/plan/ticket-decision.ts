@@ -21,7 +21,8 @@ export type TicketLeg = {
   readonly to: string;
   readonly date: string;
   /** When to leave, HH:00-HH:00: every listed train already leaves inside it. */
-  readonly departureHours: string;
+  /** When the day would like the leg to leave; a preference, not a rule (C2, 2026-11-30). */
+  readonly preferredDepartureHours: string;
   readonly driveMinutes: number | null;
   /** The traveller's choice, for setting off and heading home; null when it does not bind the leg. */
   readonly boundTo: "train" | "flight" | null;
@@ -185,7 +186,8 @@ function choiceQuestion(leg: TicketLeg, candidates: readonly Candidate[]): Choic
   return {
     type: "choice",
     instructions: [
-      `为这段路选一个最合适的走法（${kindWords[leg.kind]}：${leg.from}→${leg.to}，${leg.date}，出发时段 ${leg.departureHours}）。`,
+      `为这段路选一个最合适的走法（${kindWords[leg.kind]}：${leg.from}→${leg.to}，${leg.date}，希望的出发时段 ${leg.preferredDepartureHours}，可以不在这个时段）。`
+        + "能坐火车或飞机就不要开很久的车：晚一点到也比开一整天车好。",
       "只看候选里给出的时间和票价；旅行者的偏好只当提示。",
       "换城市那天下午才开始游览，16:00 前到就可以。城市之间，火车比开车快或差不多时优先火车；直达优先于换乘。",
       "路程长时，飞机通常比在火车上待一整天好。",

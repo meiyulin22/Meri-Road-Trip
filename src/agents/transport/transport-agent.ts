@@ -1,4 +1,5 @@
 import { Agent } from "@mastra/core/agent";
+import { withoutLongDrive } from "@/domain/plan/long-drive-guard";
 import { createTool } from "@mastra/core/tools";
 import { generateText, Output } from "ai";
 import { z } from "zod";
@@ -132,8 +133,13 @@ type Candidate = {
   readonly date: string;
   readonly fromCity: string;
   readonly toCity: string;
-  /** The departure window code sets for the leg, in hours. */
+  /** The hours searched: the whole day since C2 (2026-11-30), so a train leaving after noon is still found. */
   readonly window: readonly [number, number];
+  /**
+   * When the day would like the leg to leave, in hours: any time to set off, the morning of a change of
+   * city, after noon on the way home. A preference the pick weighs, never a filter.
+   */
+  readonly preferred: readonly [number, number];
   /** Setting off and heading home follow the traveller's train choice; between cities is the agent's call. */
   readonly bound: boolean;
 };
@@ -155,9 +161,9 @@ export function trainCandidates(legs: readonly TransferLeg[], input: TransportIn
     const date = input.dates.get(leg.day) ?? null;
     if (!date) return [];
     const railName = (place: string, isOrigin: boolean) => isOrigin && input.originRailCity ? input.originRailCity : railCityName(place);
-    const window: [number, number] = leg.kind === "outbound" ? [0, 24] : leg.kind === "between" ? [6, 13] : [12, 24];
+    const preferred: [number, number] = leg.kind === "outbound" ? [0, 24] : leg.kind === "between" ? [6, 13] : [12, 24];
     return [{
-      index, leg, date, window, bound: leg.kind !== "between" && input.choice === "train",
+      index, leg, date, window: [0, 24], preferred, bound: leg.kind !== "between" && input.choice === "train",
       fromCity: railName(leg.from, leg.kind === "outbound"),
       toCity: railName(leg.to, leg.kind === "return"),
     }];
@@ -181,9 +187,9 @@ export function flightCandidates(legs: readonly TransferLeg[], input: TransportI
     const date = input.dates.get(leg.day) ?? null;
     if (!date) return [];
     const cityName = (place: string, isOrigin: boolean) => isOrigin && input.originRailCity ? input.originRailCity : railCityName(place);
-    const window: [number, number] = leg.kind === "outbound" ? [0, 24] : leg.kind === "between" ? [6, 13] : [12, 24];
+    const preferred: [number, number] = leg.kind === "outbound" ? [0, 24] : leg.kind === "between" ? [6, 13] : [12, 24];
     return [{
-      index, leg, date, window, bound: leg.kind !== "between" && input.choice === "flight",
+      index, leg, date, window: [0, 24], preferred, bound: leg.kind !== "between" && input.choice === "flight",
       fromCity: cityName(leg.from, leg.kind === "outbound"),
       toCity: cityName(leg.to, leg.kind === "return"),
     }];
@@ -579,7 +585,7 @@ async function findTransport(
   const legList = units.map((unit, at) => ({
     leg: at, kind: unit.leg.kind, from: unit.fromCity, to: unit.toCity, date: unit.date,
     // Named for what it is: live, the model read a bare "window" as the arrival time (2026-11-17).
-    departureHours: `${String(unit.window[0]).padStart(2, "0")}:00-${String(unit.window[1]).padStart(2, "0")}:00`,
+    preferredDepartureHours: `${String(unit.preferred[0]).padStart(2, "0")}:00-${String(unit.preferred[1]).padStart(2, "0")}:00`,
     driveMinutes: unit.leg.estimate.status === "estimated" ? unit.leg.estimate.durationMinutes : null,
     canSearch: [...(unit.trains || unit.trainFallback ? ["trains"] : []), ...((unit.flights || unit.comparison) && deps.searchFlights ? ["flights"] : [])],
     ...(unit.comparison && deps.searchFlights ? { flightsOnlyIfTrainOver12h: true } : {}),
@@ -709,7 +715,7 @@ async function findTransport(
   if (deps.tickets && searched.length > 0) {
     const ticketLegs: TicketLeg[] = units.map((unit, at) => ({
       at, kind: unit.leg.kind, from: unit.fromCity, to: unit.toCity, date: unit.date,
-      departureHours: legList[at].departureHours, driveMinutes: legList[at].driveMinutes,
+      preferredDepartureHours: legList[at].preferredDepartureHours, driveMinutes: legList[at].driveMinutes,
       boundTo: unit.trainBound ? "train" : unit.flightBound ? "flight" : null,
       askable: askable(unit),
       trains: found.get(unit.index)?.trains?.options ?? [],
@@ -733,8 +739,9 @@ async function findTransport(
         output: Output.object({ name: "transport_pick", schema: pickSchema }),
         system: [
           "Choose how to travel each leg of a trip in China: one of the listed trains, one of the listed flights, or drive.",
-          "departureHours is when to leave; every listed train already leaves inside it. On a change of city the day's sights start in the afternoon, so arriving by about 16:00 is fine.",
-          "Between cities, prefer a listed train when it is faster than or close to the drive; drive only when nothing listed is reasonable.",
+          "Think like a traveller. preferredDepartureHours is when the day would like to leave, not a rule: a train or flight outside it is far better than driving many hours;"
+            + " arriving in the evening is fine, that day simply has fewer sights. On a change of city, arriving by about 16:00 keeps the afternoon.",
+          "Between cities, take a listed train or flight; drive only when the drive is short (about four hours or less) or nothing is listed.",
           "Legs marked boundTo follow the traveller's choice: pick that kind when any is listed. Otherwise compare time, price and the preferences; on a long leg a flight usually beats a day on the train.",
           "A leg marked askable: the traveller chose the train, but the quickest takes over 12 hours and a flight was found. Pick what you would recommend,"
             + " and set askTraveller false only when the preferences already say they want the train anyway (a sleeper, a fear of flying, loving trains); otherwise true.",
@@ -919,7 +926,8 @@ export function applyTransport(
       const rest = [...airRail.options].sort((left, right) => left.durationMinutes - right.durationMinutes).filter((journey) => journey !== first);
       leg = { ...leg, airRail: { ...airRail, options: [...(first ? [first] : []), ...rest].slice(0, shownTrains) } };
     }
-    next[unit.index] = { ...leg, recommendation };
+    // The agent decides, code guards: a long drive is never the pick when a train or flight was found (C2).
+    next[unit.index] = withoutLongDrive({ ...leg, recommendation }, locale);
   }
   return next;
 }

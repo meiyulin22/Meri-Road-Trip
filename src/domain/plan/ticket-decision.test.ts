@@ -16,7 +16,7 @@ const flight = (flightNo: string, departs: string, arrives: string, minutes: num
 });
 
 const leg = (overrides: Partial<TicketLeg> = {}): TicketLeg => ({
-  at: 0, kind: "outbound", from: "成都", to: "丽江", date: "2026-12-14", departureHours: "00:00-24:00", driveMinutes: 900,
+  at: 0, kind: "outbound", from: "成都", to: "丽江", date: "2026-12-14", preferredDepartureHours: "00:00-24:00", driveMinutes: 900,
   boundTo: null, askable: false,
   trains: [train("D123", "07:12", "14:05", 413)],
   flights: [flight("MU5800", "09:40", "11:05", 85, 880), flight("CA1234", "21:30", "23:00", 90, 610)],
