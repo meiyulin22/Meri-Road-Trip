@@ -46,6 +46,7 @@ export const logEvents = {
   recommendationPhotosDeferred: "recommendation.photos.deferred",
   tiandituRefused: "tianditu.refused",
   tiandituRateLimited: "tianditu.rate_limited",
+  tiandituFailed: "tianditu.failed",
   destinationAccessUncertain: "destination_access.uncertain",
   destinationImageSearchFailed: "destination_image.search.failed",
 } as const;

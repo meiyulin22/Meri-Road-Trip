@@ -116,7 +116,9 @@ export function createTiandituClient(
         return { ok: true, text };
       } catch (error) {
         // Fetch errors can include the request URL, which carries the key; keep only a reason.
-        return { ok: false, reason: isTimeout(error) ? "timeout" : "network_error" };
+        const reason = isTimeout(error) ? "timeout" as const : "network_error" as const;
+        logger.warn({ event: logEvents.tiandituFailed, path, reason, timeoutMs }, "Tianditu request did not complete");
+        return { ok: false, reason };
       }
     }
   }

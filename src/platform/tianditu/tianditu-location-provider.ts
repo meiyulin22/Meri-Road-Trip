@@ -4,6 +4,7 @@ import type { LocationProvider, LocationSearchResult } from "@/platform/location
 
 import { createTiandituClient, type TiandituAnswer, type TiandituClient, type TiandituFailure } from "./tianditu-fetch";
 import { sharedClassificationMemory, type ClassificationMemory } from "./classification-memory";
+import { logger } from "@/platform/observability/logger";
 
 /** As many as the Amap adapter hands to Meri's rules, so both are judged on the same page. */
 const resultLimit = 5;
@@ -435,7 +436,11 @@ export class TiandituLocationProvider implements LocationProvider {
     if (!answer.ok) return null;
     const result = isRecord(answer.body.result) ? answer.body.result : null;
     const component = result && isRecord(result.addressComponent) ? result.addressComponent : null;
-    if (component === null) return null;
+    if (component === null) {
+      // A search that answered with an area needs the area's province; without it the search fails (2026-11-30).
+      logger.warn({ event: "tianditu.geocoder.unusable" }, "Tianditu reverse geocoding answered without an address");
+      return null;
+    }
     return { province: optionalText(component.province), city: optionalText(component.city), district: optionalText(component.county) };
   }
 }
