@@ -70,6 +70,26 @@ function matchesQuestions(answers: Record<string, DecisionAnswer>, questions: Re
 }
 
 /**
+ * What a refusal says, without what was sent: a validation error's field paths and messages
+ * ("questions.s3.criteria: …"), or a short plain message; the input it may echo is left out.
+ */
+export function refusalDetail(text: string): string {
+  try {
+    const body = JSON.parse(text) as { detail?: unknown; message?: unknown; error?: unknown };
+    if (Array.isArray(body.detail)) {
+      return body.detail.slice(0, 3).map((item) => {
+        const { loc, msg } = (item ?? {}) as { loc?: unknown; msg?: unknown };
+        return `${Array.isArray(loc) ? loc.join(".") : "?"}: ${typeof msg === "string" ? msg : "?"}`;
+      }).join("; ").slice(0, 300);
+    }
+    const message = [body.detail, body.message, body.error].find((value) => typeof value === "string");
+    return typeof message === "string" ? message.slice(0, 160) : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Jev's structured decision API (Bocha's bocha-jev-v1, or TypeSafe's, same protocol). One request, no
  * retry: a refusal, a timeout or an answer that does not fit is the caller's to fall back from. The
  * key is sent in the header only and never logged; neither are the questions' contents.
@@ -99,9 +119,13 @@ export function createJevClient(options: JevClientOptions): TypedDecision {
     }
     const durationMs = Math.round(performance.now() - startedAt);
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
+      // A refusal's own message, short, so a 422 says what Jev did not accept (live 2026-11-29); it names
+      // fields, not the questions' contents, which are never logged.
+      const detail = response.status >= 400 && response.status < 500
+        ? refusalDetail(await response.text().catch(() => ""))
+        : (await response.body?.cancel().catch(() => undefined), "");
       const reason = [429, 503, 529].includes(response.status) ? "rate_limited" as const : "http_error" as const;
-      logger.warn({ event: "decision.request.failed", ...context, durationMs, status: response.status, reason }, "Jev request refused");
+      logger.warn({ event: "decision.request.failed", ...context, durationMs, status: response.status, reason, ...(detail ? { detail } : {}) }, "Jev request refused");
       return { ok: false, reason, status: response.status };
     }
     let body: unknown;

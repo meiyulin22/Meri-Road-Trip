@@ -132,7 +132,21 @@ const flightSchema = z.object({
   shareflag: number.optional(),
   cabins: z.array(z.object({ classname: z.string(), price: number, seatnum: number.nullable().optional() })).min(1),
 });
-const answerSchema = z.object({ code: z.number(), data: z.array(z.unknown()).nullable().optional() });
+/**
+ * VariFlight's answer. A day with no flights between two cities comes back with `data` that is not a
+ * list (live 2026-11-29, 迪庆 → 大理): that is "no flights", not a failure, so it no longer pauses
+ * VariFlight for the rest of the run and costs the other legs their search.
+ */
+const answerSchema = z.object({ code: z.number(), data: z.unknown().optional() });
+
+/** The rows of an answer; anything but a list is none, logged with its kind only. */
+function rowsOf(answer: z.infer<typeof answerSchema>, search: FlightSearch): unknown[] {
+  if (Array.isArray(answer.data)) return answer.data;
+  if (answer.data !== undefined && answer.data !== null) {
+    logger.info({ from: search.fromCode, to: search.toCode, code: answer.code, data: typeof answer.data }, "VariFlight answered without a flight list; read as none");
+  }
+  return [];
+}
 
 const beijing = (seconds: number) => new Date(seconds * 1_000 + 8 * 60 * 60 * 1_000);
 const clock = (date: Date) => date.toISOString().slice(11, 16);
@@ -181,7 +195,7 @@ export function createVariflightSearch(deps: FlightDependencies): (search: Fligh
       }));
       if (!asked.ok) return { status: "unavailable", reason: asked.reason };
       const answer = answerSchema.parse(parseLabelledLiteral(asked.value));
-      const rows = (answer.data ?? []).flatMap((row) => {
+      const rows = rowsOf(answer, search).flatMap((row) => {
         const parsed = flightSchema.safeParse(row);
         return parsed.success ? [parsed.data] : [];
       });
@@ -223,7 +237,7 @@ const segmentSchema = z.object({
   ArrCityZh: z.string(),
   ArrCityCode: z.string().regex(/^[A-Z]{3}$/u),
 });
-const transferAnswerSchema = z.object({ code: z.number(), data: z.array(z.unknown()).nullable().optional() });
+const transferAnswerSchema = answerSchema;
 /** Hubs worth offering the agent; each costs it two fare searches to try. */
 const maxHubs = 3;
 
@@ -246,7 +260,7 @@ export function createVariflightHubs(deps: FlightDependencies): (search: FlightS
       }));
       if (!asked.ok) return { status: "unavailable", reason: asked.reason };
       const answer = transferAnswerSchema.parse(parseLabelledLiteral(asked.value));
-      const hubs = (answer.data ?? []).flatMap((itinerary): FlightHub[] => {
+      const hubs = rowsOf(answer, search).flatMap((itinerary): FlightHub[] => {
         const parsed = z.array(segmentSchema).length(2).safeParse(itinerary);
         if (!parsed.success) return [];
         const [first, second] = parsed.data;

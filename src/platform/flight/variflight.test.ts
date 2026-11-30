@@ -55,6 +55,14 @@ test("no flights, a failure, an empty balance and the switch are told apart", as
   assert.deepEqual(await empty.search(shanghaiLijiang), { status: "none" });
   assert.equal(empty.pausedFor(), null);
 
+  // A day with no flights between the cities answers without a list (live 2026-11-29): none, no pause.
+  for (const data of ["{}", "None", "'暂无航班'"]) {
+    const noList = setup(() => `Flight prices: {'code': 200, 'message': 'Success', 'data': ${data}}`);
+    assert.deepEqual(await noList.search(shanghaiLijiang), { status: "none" });
+    assert.deepEqual(await noList.hubs(shanghaiLijiang), { status: "none" });
+    assert.equal(noList.pausedFor(), null);
+  }
+
   const failing = setup(() => { throw new Error("upstream timeout"); });
   assert.deepEqual(await failing.search(shanghaiLijiang), { status: "unavailable", reason: "failed" });
   assert.equal(failing.pausedFor(), undefined);

@@ -97,3 +97,11 @@ test("a score answer must stay within its question's levels", async () => {
   assert.equal(ok.ok && ok.answers.get("fit")?.type, "score");
   assert.deepEqual(await client(() => Response.json(scored(2.5))).jev.decide({}, scoreQuestions), { ok: false, reason: "invalid_response" });
 });
+
+test("a refusal is logged by its field paths and messages, never by the input it echoes", async () => {
+  const { refusalDetail } = await import("./jev-client");
+  assert.equal(refusalDetail(JSON.stringify({ detail: [{ loc: ["body", "questions", "s3", "instructions"], msg: "too long", input: "私人偏好原话" }] })),
+    "body.questions.s3.instructions: too long");
+  assert.equal(refusalDetail(JSON.stringify({ message: "questions must be at most 32" })), "questions must be at most 32");
+  assert.equal(refusalDetail("<html>bad gateway</html>"), "");
+});
