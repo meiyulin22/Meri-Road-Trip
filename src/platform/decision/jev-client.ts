@@ -82,10 +82,14 @@ export function refusalDetail(text: string): string {
         return `${Array.isArray(loc) ? loc.join(".") : "?"}: ${typeof msg === "string" ? msg : "?"}`;
       }).join("; ").slice(0, 300);
     }
-    const message = [body.detail, body.message, body.error].find((value) => typeof value === "string");
-    return typeof message === "string" ? message.slice(0, 160) : "";
+    const nested = [body.error, body.detail].find((value): value is Record<string, unknown> => typeof value === "object" && value !== null);
+    const message = [body.detail, body.message, body.error, (body as { msg?: unknown }).msg, nested?.message, nested?.msg]
+      .find((value) => typeof value === "string");
+    if (typeof message === "string") return message.slice(0, 160);
+    // An unknown shape: its keys only, never its values, so the next refusal shows where the reason sits.
+    return `keys: ${Object.keys(body).slice(0, 8).join(",")}${nested ? `; error keys: ${Object.keys(nested).slice(0, 8).join(",")}` : ""}`;
   } catch {
-    return "";
+    return text.trim() ? `not JSON, ${text.length} characters` : "";
   }
 }
 

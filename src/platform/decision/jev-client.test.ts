@@ -103,5 +103,7 @@ test("a refusal is logged by its field paths and messages, never by the input it
   assert.equal(refusalDetail(JSON.stringify({ detail: [{ loc: ["body", "questions", "s3", "instructions"], msg: "too long", input: "私人偏好原话" }] })),
     "body.questions.s3.instructions: too long");
   assert.equal(refusalDetail(JSON.stringify({ message: "questions must be at most 32" })), "questions must be at most 32");
-  assert.equal(refusalDetail("<html>bad gateway</html>"), "");
+  assert.equal(refusalDetail("<html>bad gateway</html>"), "not JSON, 24 characters");
+  assert.equal(refusalDetail(JSON.stringify({ error: { message: "invalid criteria", type: "invalid_request" } })), "invalid criteria");
+  assert.equal(refusalDetail(JSON.stringify({ code: 422, data: { field: "私人偏好原话" } })), "keys: code,data");
 });
