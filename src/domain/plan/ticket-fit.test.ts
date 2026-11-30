@@ -82,3 +82,16 @@ test("a sight with no time left on its travel day goes to another day in the sam
   // Its check moves with it, marked as moved from day 1.
   assert.deepEqual(fitted.checks, [{ day: 2, spotId: "mogao", status: "open", reservation: { daysAhead: 3 }, movedFrom: 1 }]);
 });
+
+test("a travel day whose title names a sight that left is titled from what it holds; a title that fits stays", () => {
+  const names = new Map([["mogao", "莫高窟"], ["market", "沙洲夜市"], ["dune", "鸣沙山"], ["museum", "陕西历史博物馆"]]);
+  const first = { ...day(1, "酒泉市", [["mogao", "morning"], ["market", "evening"]]), focus: "敦煌市", theme: "莫高窟与敦煌千年史" };
+  const second = { ...day(2, "酒泉市", [["dune", "afternoon"]]), theme: "鸣沙月牙与三危寻迹" };
+  const { draft: fitted } = fitDaysToTickets(draft([first, second], [flightLeg("outbound", 1, "08:00", "15:45")]), { names, locale: "zh" });
+  assert.deepEqual(fitted.days.map(({ theme }) => theme), ["抵达敦煌 · 沙洲夜市", "鸣沙月牙与三危寻迹"]);
+  // Without names nothing is retitled.
+  assert.equal(fitDaysToTickets(draft([first, second], [flightLeg("outbound", 1, "08:00", "15:45")])).draft.days[0].theme, "莫高窟与敦煌千年史");
+  // A day that lost a sight its title does not name, and still has daytime, keeps its title.
+  const kept = { ...day(1, "西安市", [["museum", "morning"], ["dune", "afternoon"]]), theme: "古城漫步" };
+  assert.equal(fitDaysToTickets(draft([kept], [flightLeg("outbound", 1, "08:00", "12:55")]), { names }).draft.days[0].theme, "古城漫步");
+});

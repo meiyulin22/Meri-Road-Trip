@@ -1,3 +1,5 @@
+import { shortPlaceName } from "@/domain/location/short-place-name";
+
 import { type DaySlot, maxStopsPerDay, type PlanDay, type PlanDraft, type PlanStop } from "./plan-draft";
 import type { TransferLeg } from "./transfer-legs";
 
@@ -89,8 +91,42 @@ function refit(stops: readonly PlanStop[], usable: (slot: DaySlot) => boolean, d
   return { stops: result, moved, dropped };
 }
 
+/**
+ * A travel day's title rewritten when it no longer fits (C2, 2026-11-30): the model titled the day
+ * 「莫高窟与敦煌千年史」 before the fit moved 莫高窟 to the next day. When the title names a sight that left
+ * the day, or nothing is left before evening, code titles it from what the day now holds: 抵达敦煌 ·
+ * 沙洲夜市, or 西安城墙 · 返程. A title that still fits stays, and without names nothing changes.
+ */
+export function retitled(
+  days: readonly PlanDay[], fits: readonly TicketFit[],
+  options: { readonly names?: ReadonlyMap<string, string>; readonly locale?: "zh" | "en" },
+): PlanDay[] {
+  const names = options.names;
+  if (!names) return [...days];
+  const zh = (options.locale ?? "zh") === "zh";
+  return days.map((day) => {
+    const fit = fits.find(({ day: number }) => number === day.day);
+    if (!fit) return day;
+    // What left the day: dropped, or taken by another day.
+    const gone = [...fit.dropped, ...(fit.relocated ?? []).map(({ spotId }) => spotId)].flatMap((spotId) => names.get(spotId) ?? []);
+    const daytime = day.stops.some(({ slot }) => slot !== "evening");
+    const stale = gone.some((name) => (day.theme ?? "").includes(name));
+    if (!stale && (daytime || gone.length === 0)) return day;
+    const left = day.stops.flatMap(({ spotId }) => names.get(spotId) ?? []);
+    // A named county-level city (敦煌市) names the place; a district (雁塔区) does not, the city does.
+    const place = shortPlaceName(day.focus && /市$/u.test(day.focus) ? day.focus : day.city);
+    const theme = fit.departs !== null && fit.arrives === null
+      ? (zh ? `${left.length ? left.join("、") : place} · 返程` : `${left.length ? left.join(", ") : place} · heading home`)
+      : (zh ? `抵达${place}${left.length ? ` · ${left.join("、")}` : ""}` : `Arriving in ${place}${left.length ? ` · ${left.join(", ")}` : ""}`);
+    return { ...day, theme };
+  });
+}
+
 /** The draft with every travel day fitted to its leg's times, and a note for each day changed. */
-export function fitDaysToTickets(draft: PlanDraft): { draft: PlanDraft; fits: TicketFit[] } {
+export function fitDaysToTickets(
+  draft: PlanDraft,
+  options: { readonly names?: ReadonlyMap<string, string>; readonly locale?: "zh" | "en" } = {},
+): { draft: PlanDraft; fits: TicketFit[] } {
   const transfers = draft.transfers ?? [];
   let days: PlanDay[] = [...draft.days];
   const fits = new Map<number, { arrives: string | null; departs: string | null; moved: string[]; dropped: string[] }>();
@@ -183,6 +219,7 @@ export function fitDaysToTickets(draft: PlanDraft): { draft: PlanDraft; fits: Ti
     .filter(({ day, spotId }) => (kept.get(day) ?? []).includes(spotId));
   const result: TicketFit[] = [...fits].sort(([left], [right]) => left - right)
     .map(([day, fit]) => ({ day, ...fit, ...(relocated.has(day) ? { relocated: relocated.get(day) } : {}) }));
+  days = retitled(days, result, options);
   return {
     draft: { ...draft, days, ...(legs ? { legs } : {}), ...(checks ? { checks } : {}), ticketFits: result },
     fits: result,

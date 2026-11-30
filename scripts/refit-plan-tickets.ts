@@ -14,7 +14,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 import { withoutLongDrive, withoutNightArrival } from "@/domain/plan/long-drive-guard";
-import { fitDaysToTickets } from "@/domain/plan/ticket-fit";
+import { fitDaysToTickets, retitled } from "@/domain/plan/ticket-fit";
 import type { ReadyPlan } from "@/domain/plan/plan-draft-response";
 import { planDraftSchema } from "@/domain/plan/plan-draft-response";
 import { planRuns, planVersions } from "@/platform/persistence/database/schema/plan-runs";
@@ -35,18 +35,26 @@ async function main() {
     const after = before.map((leg) => withoutNightArrival(withoutLongDrive(leg, locale), locale));
     const changed = after.filter((leg, index) => leg !== before[index]);
     for (const leg of changed) console.log(`${leg.from} → ${leg.to}: ${leg.recommendation?.mode} ${leg.recommendation?.flightNo ?? leg.recommendation?.trainCode ?? leg.recommendation?.airRailCode ?? ""} — ${leg.recommendation?.reason}`);
-    const { draft, fits } = fitDaysToTickets({ ...plan.draft, transfers: after });
     const names = new Map(plan.spots.map(({ id, name }) => [id, name]));
+    const fresh = fitDaysToTickets({ ...plan.draft, transfers: after }, { names, locale });
+    // A plan fitted before the titles were (1.2237) gets them from the fits it already keeps.
+    const fits = fresh.fits.length > 0 ? fresh.fits : [...(plan.draft.ticketFits ?? [])];
+    const draft = fresh.fits.length > 0 ? fresh.draft : { ...fresh.draft, days: retitled(fresh.draft.days, fits, { names, locale }) };
+    for (const day of draft.days) {
+      const was = plan.draft.days.find(({ day: number }) => number === day.day);
+      if (was && was.theme !== day.theme) console.log(`Day ${day.day} title: ${was.theme ?? "-"} → ${day.theme ?? "-"}`);
+    }
     for (const fit of fits) {
       console.log(`Day ${fit.day}: arrives ${fit.arrives ?? "-"}, leaves ${fit.departs ?? "-"}; moved ${fit.moved.map((id) => names.get(id) ?? id).join("、") || "-"}; dropped ${fit.dropped.map((id) => names.get(id) ?? id).join("、") || "-"}`
         + `; to other days ${(fit.relocated ?? []).map(({ spotId, day }) => `${names.get(spotId) ?? spotId}→${day}`).join("、") || "-"}`);
     }
-    if (changed.length === 0 && fits.length === 0) return console.log("Nothing to change.");
+    const retitledDays = draft.days.filter((day) => plan.draft.days.find(({ day: number }) => number === day.day)?.theme !== day.theme);
+    if (changed.length === 0 && fresh.fits.length === 0 && retitledDays.length === 0) return console.log("Nothing to change.");
     const next: ReadyPlan = { ...plan, draft };
     planDraftSchema.parse(next.draft);
     if (values["dry-run"]) return console.log("Dry run: nothing written.");
     await db.update(planVersions).set({ plan: next }).where(eq(planVersions.id, id));
-    console.log(`Plan version ${id} updated: ${changed.length} leg(s) re-picked, ${fits.length} day(s) fitted.`);
+    console.log(`Plan version ${id} updated: ${changed.length} leg(s) re-picked, ${fresh.fits.length} day(s) fitted, ${retitledDays.length} retitled.`);
   } finally {
     await pool.end();
   }

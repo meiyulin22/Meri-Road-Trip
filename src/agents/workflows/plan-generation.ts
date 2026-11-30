@@ -756,12 +756,14 @@ export function createPlanSteps(deps: PlanGenerationDependencies) {
     id: "drive-legs",
     inputSchema: z.custom<VerifyResultState>(),
     outputSchema: z.custom<DriveResultState>(),
-    execute: async ({ inputData, writer }) => {
+    stateSchema: runState,
+    execute: async ({ inputData, state, writer }) => {
       const { emit, flush } = emitter(writer);
       // The days fitted to the tickets first (C2): a stop before the train or flight arrives moves later or
       // leaves the day, one after it leaves moves earlier; then the roads are looked up for the days as fitted.
-      const { draft: fitted, fits } = fitDaysToTickets({ ...inputData.draft, transfers: inputData.transfers });
       const fittedCards = cardsOf(inputData.cities);
+      const { draft: fitted, fits } = fitDaysToTickets({ ...inputData.draft, transfers: inputData.transfers },
+        { names: new Map([...fittedCards].map(([id, card]) => [id, card.name])), locale: state.handoff.locale });
       for (const fit of fits) {
         const day = fitted.days.find(({ day: number }) => number === fit.day);
         if (!day) continue;

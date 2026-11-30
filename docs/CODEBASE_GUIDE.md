@@ -710,8 +710,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/domain/plan/ticket-decision.ts](../src/domain/plan/ticket-decision.ts) | 领域层 | Jev 选票（2026-11-29，第一阶段）：按现有规则列每段候选（绑定方式、开车只在城市之间、各最多 8/8/6 个），代码算好时长、票价、比最快多几分钟、比最便宜多几元、16 点前到；生成一次请求（每段一道 choice，可提问的段加一道「是否坚持坐火车」noul），读答案：置信度阈值、不确定区间、答不对都返回回退原因；理由按真实班次拼。；C2：Jev 的问题同样只把出发时段当偏好，并说明晚点到也比开一整天车好 |
 | [src/domain/plan/long-drive-guard.ts](../src/domain/plan/long-drive-guard.ts) | 领域层 | C2：推荐开车超过 6 小时、这段又查到火车、航班或飞机转火车时，换成最快的一趟（`by = code`，写明开车要多久、改坐哪趟几点到）；用户自己选的和没查到别的不动。；`withoutNightArrival`：凌晨 0–6 点到的车次或航班换成正常时间到的最快一趟（用户自己选的不动） |
 | [src/domain/plan/long-drive-guard.test.ts](../src/domain/plan/long-drive-guard.test.ts) | 测试 | 敦煌 → 西安 18 小时开车改成航班；短途、没查到别的、用户自己选的不动。；凌晨 03:19 到的火车换成 G7001 |
-| [src/domain/plan/ticket-fit.ts](../src/domain/plan/ticket-fit.ts) | 领域层 | 1.2237：交通定了以后按车票时间调整每天：到达那天到之前（加 1 小时）的景点挪到之后的时段，不进晚上；离开那天出发前（火车 1 小时、飞机 2 小时）之后的挪到之前；当天放不下的挪到同城其他有空的天（核实结果跟着走，标「从第 N 天换来」），再放不下才去掉；坐夜车的那天清空；记成 `draft.ticketFits`，开车路段只保留仍然相邻的。 |
-| [src/domain/plan/ticket-fit.test.ts](../src/domain/plan/ticket-fit.test.ts) | 测试 | 15:45 落地、12:55 落地、15:40 回程、夜车、莫高窟挪到第 2 天。 |
+| [src/domain/plan/ticket-fit.ts](../src/domain/plan/ticket-fit.ts) | 领域层 | 1.2237：交通定了以后按车票时间调整每天：到达那天到之前（加 1 小时）的景点挪到之后的时段，不进晚上；离开那天出发前（火车 1 小时、飞机 2 小时）之后的挪到之前；当天放不下的挪到同城其他有空的天（核实结果跟着走，标「从第 N 天换来」），再放不下才去掉；坐夜车的那天清空；记成 `draft.ticketFits`，开车路段只保留仍然相邻的。；1.2238：标题点名的景点被挪走、或白天什么都不剩时，按当天实际内容改标题（「抵达敦煌 · 沙洲夜市」「香格里拉 · 返程」）；`retitled` 也能按已保存的 `ticketFits` 改 |
+| [src/domain/plan/ticket-fit.test.ts](../src/domain/plan/ticket-fit.test.ts) | 测试 | 15:45 落地、12:55 落地、15:40 回程、夜车、莫高窟挪到第 2 天。；标题改写 |
 | [src/domain/plan/ticket-decision.test.ts](../src/domain/plan/ticket-decision.test.ts) | 测试（领域规则） | 候选和代码算的差值、绑定和开车规则、单个候选不问、必问规则不问 Jev、阈值和区间、中英文理由。 |
 | [src/domain/plan/stay-decision.ts](../src/domain/plan/stay-decision.ts) | 领域层 | Jev 选酒店（J1）：每段住宿两家以上才问一道 choice（最多 20 家），事实带代码算的比最便宜贵多少（同币种）、比最近远多少；读答案（阈值、答不对）；理由只用酒店自己的星级、价钱和距离。；2026-11-30：每个问题最多列 8 家（Jev 会把每个候选连同整张列表展开，20 家超过它的 32k token 上限），Kimi 回退仍看全部 |
 | [src/domain/plan/stay-decision.test.ts](../src/domain/plan/stay-decision.test.ts) | 测试（领域规则） | 只有一家不问、差值、不同币种不比较、阈值和答不对、理由缺字段时不提。 |
@@ -981,7 +981,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [scripts/eval-plan-score.test.ts](../scripts/eval-plan-score.test.ts) | 测试 | 生成 handoff 的日期推算、指标来自事件和计划、周一闭馆/缺预约/空天各自判不通过、没有计划时给出原因。 |
 | [scripts/import-catalog.ts](../scripts/import-catalog.ts) | 维护工具 | 把 `CATALOG_DIR`（私有仓库根目录）的 `data/cities/*.ndjson` 导入 catalog_entries：先全部校验，有问题一行不写；一个事务里按 id 写入、删掉目录里已没有的条目，可重复执行；`catalog_version` 记私有仓库提交号（有未提交改动加 -dirty）；`--dry-run` 只报增改删数。连任何 Postgres（VPS 经 SSH 隧道）。有 `data/enrichment/summaries.ndjson` 时按 id 换上 Meri 口吻的摘要（1.2222），摘要变了向量会清空，之后跑 embed-catalog。 |
 | [scripts/samples.ts](../scripts/samples.ts) | 维护工具 | C1：`mark` 把有计划的旅程标成示范；`export` 把每个示范的旅程、状态、运行、事件、计划版本和示范行写成私有仓库里的 `<地址>.json`；`import` 先校验全部文件再逐个事务写入，已有的行跳过，可重复执行。；照片：导出时把示范用到的下载照片（`/media/place-photos/…`）连同来源 JSON 复制到 `<dir>/media/place-photos/files/`，导入时复制进 `--media-dir` 或 `MERI_MEDIA_DIR`（已有的跳过；有照片却没给目录时一行不写）；私有仓库的 `data/samples/README.md` 写了部署时怎么做 |
-| [scripts/refit-plan-tickets.ts](../scripts/refit-plan-tickets.ts) | 维护工具 | 1.2237：对一份保存的计划版本套用长途开车、凌晨到达两条兜底和按车票调整每天，只用已查到的车次航班，不搜索、不调模型；2026-11-30 用于三条示范。 |
+| [scripts/refit-plan-tickets.ts](../scripts/refit-plan-tickets.ts) | 维护工具 | 1.2237：对一份保存的计划版本套用长途开车、凌晨到达两条兜底和按车票调整每天，只用已查到的车次航班，不搜索、不调模型；2026-11-30 用于三条示范。；已调整过的计划按 `ticketFits` 补改标题 |
 | [scripts/samples-bundle.ts](../scripts/samples-bundle.ts) | 维护工具 | 示范文件的格式和一致性检查（行是否属于同一旅程和运行、事件编号连续）。；`mediaFilesOf` 找出示范用到的下载照片 |
 | [scripts/samples-bundle.test.ts](../scripts/samples-bundle.test.ts) | 测试 | 一致的文件可导入；别的旅程或运行的行、乱序事件、不合格的地址被拒。；找出下载照片，目录照片不算 |
 | [scripts/embed-catalog.ts](../scripts/embed-catalog.ts) | 维护工具 | 给 catalog_entries 里没有向量的行算向量（百炼，每次 20 条），写回时核对 search_text 没变；可重复执行，`--dry-run` 只报数。 |
