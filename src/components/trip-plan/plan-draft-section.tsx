@@ -11,6 +11,7 @@ import { PhotoSourceCredit } from "@/components/trip-workspace/photo-source-dial
 import type { PlaceImage } from "@/domain/location/place-image";
 import type { Locale } from "@/domain/locale/locale";
 import { type DaySlot, type DriveLeg, legReach, type PlanDay, type PlanRoute, type SpotFact, type StopCheck } from "@/domain/plan/plan-draft";
+import type { TicketFit } from "@/domain/plan/ticket-fit";
 import { readyPlanSchema, type ReadyPlan } from "@/domain/plan/plan-draft-response";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import type { TransportPreference } from "@/domain/trip-draft/trip-draft";
@@ -61,6 +62,11 @@ import styles from "./trip-plan.module.css";
 
 const copy = {
   en: {
+    ticketFit: (arrives: string | null, departs: string | null, moved: readonly string[], dropped: readonly string[], relocated: readonly { name: string; day: number }[]) =>
+      [arrives ? `You arrive at ${arrives}, so the day starts after that.` : departs ? `You leave at ${departs}, so the day ends before that.` : "",
+        moved.length ? `Moved to another part of the day: ${moved.join(", ")}.` : "",
+        relocated.length ? `Moved to another day: ${relocated.map(({ name, day }) => `${name} (day ${day})`).join(", ")}.` : "",
+        dropped.length ? `No time left for: ${dropped.join(", ")}.` : ""].filter(Boolean).join(" "),
     working: "Opening your plan",
     workingHint: "If it isn't made yet, Meri starts it here and shows each step as it happens.",
     preview: "Preview day",
@@ -143,6 +149,11 @@ const copy = {
     retry: "Try again",
   },
   zh: {
+    ticketFit: (arrives: string | null, departs: string | null, moved: readonly string[], dropped: readonly string[], relocated: readonly { name: string; day: number }[]) =>
+      [arrives ? `今天 ${arrives} 才到，只排了到达以后的行程。` : departs ? `今天 ${departs} 出发，只排了出发之前的行程。` : "",
+        moved.length ? `${moved.join("、")}换到了当天别的时段。` : "",
+        relocated.length ? `${relocated.map(({ name, day }) => `${name}改到第 ${day} 天`).join("，")}。` : "",
+        dropped.length ? `来不及去：${dropped.join("、")}。` : ""].join(""),
     working: "正在打开计划",
     workingHint: "还没生成的话，Meri 会在这里开始规划，并实时显示每一步。",
     preview: "示范日",
@@ -741,6 +752,7 @@ function DraftDays({ response, text, locale, transport, gettingThere, onAddDates
             checks={new Map((draft.checks ?? []).filter(({ day: number }) => number === day.day).map((check) => [check.spotId, check]))}
             arriving={arrivingLegs(day, draft.legs ?? [])} transport={transport}
             outfit={draft.outfits?.find(({ day: number }) => number === day.day) ?? null}
+            ticketNote={ticketNoteOf(draft.ticketFits?.find(({ day: number }) => number === day.day), nameOf, text)}
             transfer={transferCard("between", day.day)}
             tonight={tonightOf(day, draft.stays ?? [], cityStartOf(draft.days, index))}
             onTonight={(cityStart) => {
@@ -787,7 +799,16 @@ function arrivingLegs(day: PlanDay, legs: readonly DriveLeg[]): ReadonlyMap<stri
   }));
 }
 
-function DraftDay({ day, cards, unverified, checks, arriving, transport = null, text, locale, preview, showTransferTag, open, onOpen, index, photo, outfit = null, transfer = null, tonight = null, onTonight }: {
+/** What changed on a travel day to fit its tickets (C2), in the reader's words; null when nothing did. */
+function ticketNoteOf(fit: TicketFit | undefined, nameOf: (spotId: string) => string, text: Copy): string | null {
+  if (!fit) return null;
+  return text.ticketFit(fit.arrives, fit.departs, fit.moved.map(nameOf), fit.dropped.map(nameOf),
+    (fit.relocated ?? []).map(({ spotId, day }) => ({ name: nameOf(spotId), day }))) || null;
+}
+
+function DraftDay({ day, cards, unverified, checks, arriving, transport = null, text, locale, preview, showTransferTag, open, onOpen, index, photo, outfit = null, transfer = null, tonight = null, onTonight, ticketNote = null }: {
+  /** The day fitted to its tickets (C2): when the traveller arrives or leaves, and what moved or left. */
+  readonly ticketNote?: string | null;
   /** Where this day's night is spent, opening the city's stays when pressed (2026-11-27). */
   readonly tonight?: { readonly place: string; readonly cityStart: number } | null;
   readonly onTonight?: (cityStart: number) => void;
@@ -861,6 +882,7 @@ function DraftDay({ day, cards, unverified, checks, arriving, transport = null, 
             {photo ? <DayPhoto photo={photo} /> : null}
             {/* The day's weather and what to wear for it, together (2026-11-27 re-layout). */}
             <DayWeatherLine view={weather} locale={locale} />
+            {ticketNote ? <p className={draftStyles.ticketNote}><Clock aria-hidden="true" size={14} /><span>{ticketNote}</span></p> : null}
             {outfit ? <DayOutfitPanel outfit={outfit} locale={locale} /> : null}
             {tonight && onTonight ? (
               <button type="button" className={draftStyles.tonight} onClick={() => onTonight(tonight.cityStart)}>

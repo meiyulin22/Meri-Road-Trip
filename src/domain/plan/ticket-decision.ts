@@ -187,7 +187,7 @@ function choiceQuestion(leg: TicketLeg, candidates: readonly Candidate[]): Choic
     type: "choice",
     instructions: [
       `为这段路选一个最合适的走法（${kindWords[leg.kind]}：${leg.from}→${leg.to}，${leg.date}，希望的出发时段 ${leg.preferredDepartureHours}，可以不在这个时段）。`
-        + "能坐火车或飞机就不要开很久的车：晚一点到也比开一整天车好。",
+        + "能坐火车或飞机就不要开很久的车：晚一点到也比开一整天车好。不要选凌晨 0 点到 6 点到达的，除非没有别的。",
       "只看候选里给出的时间和票价；旅行者的偏好只当提示。",
       "换城市那天下午才开始游览，16:00 前到就可以。城市之间，火车比开车快或差不多时优先火车；直达优先于换乘。",
       "路程长时，飞机通常比在火车上待一整天好。",

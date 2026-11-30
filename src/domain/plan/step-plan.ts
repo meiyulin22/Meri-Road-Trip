@@ -53,7 +53,8 @@ const needs: Readonly<Record<PlanTool, readonly PlanTool[]>> = {
   verify: ["plan_days"],
   // Only the route's days and cities: it can run beside the days or the check.
   transport: ["plan_route"],
-  drive: ["verify"],
+  // The days are fitted to the tickets before the roads (C2), so the transport comes first.
+  drive: ["verify", "transport"],
   outfits: ["drive"],
   stays: ["drive"],
   food: ["drive"],

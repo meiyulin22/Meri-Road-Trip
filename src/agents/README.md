@@ -811,6 +811,15 @@ replaced by the quickest train, flight or flight-then-train found, `by: code`, w
 A traveller who chose to drive is never searched, so nothing replaces their drive, nor a leg they switched
 themselves.
 
+**The days fitted to the tickets (1.2237).** The days are drafted before or beside the transport, so in the
+samples a flight landing at 15:45 met 莫高窟 in the morning. The drive step now first fits each travel day
+to its picked train, flight or drive ([ticket-fit.ts](../domain/plan/ticket-fit.ts)): stops before the
+traveller can be there move later that day, stops after they must leave move earlier, a stop with no room
+goes to another day in the same city (its check moves with it), and only then leaves; a day on a night
+train is cleared. The roads are looked up for the fitted days, and each changed day keeps a note the page
+shows. A pick that lands between midnight and six is replaced by one at a sane hour when there is one.
+In Plan-and-Execute, `drive` now needs `transport`.
+
 ### The Plan-and-Execute planner (P1, 2026-11-29)
 
 `PLANNER_MODE=plan-execute` runs [workflows/plan-execute.ts](workflows/plan-execute.ts) instead of

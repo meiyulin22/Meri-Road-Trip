@@ -15,6 +15,7 @@ import { planStays, type StayDependencies } from "@/agents/planner/plan-stays";
 import { planFood } from "@/agents/planner/plan-food";
 import { type DayOutfit, whyNoOutfits } from "@/domain/plan/outfit";
 import { bigAreaStops, type CityStay } from "@/domain/plan/stays";
+import { fitDaysToTickets } from "@/domain/plan/ticket-fit";
 import type { CityFood } from "@/domain/plan/food";
 import type { PlanSearchCall } from "@/platform/search/plan-search";
 import { draftCityDays } from "@/agents/planner/plan-days";
@@ -268,7 +269,7 @@ export function stageSummary(stepId: string, output: unknown): { stage: PlanStag
     }
     case "drive": {
       const { draft, driveLookups } = output as DriveResultState;
-      return { stage, summary: { legs: draft.legs?.length ?? 0, lookups: driveLookups } };
+      return { stage, summary: { legs: draft.legs?.length ?? 0, lookups: driveLookups, ...(draft.ticketFits?.length ? { fitted: draft.ticketFits.length } : {}) } };
     }
     case "outfit": {
       const { outfits, cities, dates } = output as OutfitsOutput;
@@ -757,12 +758,22 @@ export function createPlanSteps(deps: PlanGenerationDependencies) {
     outputSchema: z.custom<DriveResultState>(),
     execute: async ({ inputData, writer }) => {
       const { emit, flush } = emitter(writer);
-      const outcome = await planDriveLegs(inputData.draft.days, cardsOf(inputData.cities), deps.drive,
+      // The days fitted to the tickets first (C2): a stop before the train or flight arrives moves later or
+      // leaves the day, one after it leaves moves earlier; then the roads are looked up for the days as fitted.
+      const { draft: fitted, fits } = fitDaysToTickets({ ...inputData.draft, transfers: inputData.transfers });
+      const fittedCards = cardsOf(inputData.cities);
+      for (const fit of fits) {
+        const day = fitted.days.find(({ day: number }) => number === fit.day);
+        if (!day) continue;
+        const used = new Set(day.stops.map(({ spotId }) => spotId));
+        emit({ type: "day.ready", day, spots: [...fittedCards.values()].filter(({ id }) => used.has(id)) });
+      }
+      const outcome = await planDriveLegs(fitted.days, cardsOf(inputData.cities), deps.drive,
         ({ from, to, done, total }) => emit({ type: "stage.activity", stage: "drive", activity: { kind: "driving", from, to, done, total } }));
       await flush();
       return {
         ...inputData,
-        draft: { ...inputData.draft, legs: outcome.legs, transfers: inputData.transfers },
+        draft: { ...fitted, legs: outcome.legs, transfers: inputData.transfers },
         driveLookups: outcome.lookups,
       };
     },

@@ -559,3 +559,7 @@
 .tonight:hover { border-color: rgba(79, 131, 107, .45); }
 .tonight:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .tonight svg { color: var(--green); }
+
+/* A travel day fitted to its tickets (C2): when the traveller arrives or leaves, and what moved. */
+.ticketNote { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; color: #5c4a2c; background: #f6efe0; font-size: 13px; line-height: 1.55; }
+.ticketNote svg { flex: none; margin-top: 3px; color: #a07a35; }

@@ -1,5 +1,5 @@
 import { Agent } from "@mastra/core/agent";
-import { withoutLongDrive } from "@/domain/plan/long-drive-guard";
+import { withoutLongDrive, withoutNightArrival } from "@/domain/plan/long-drive-guard";
 import { createTool } from "@mastra/core/tools";
 import { generateText, Output } from "ai";
 import { z } from "zod";
@@ -742,6 +742,7 @@ async function findTransport(
           "Think like a traveller. preferredDepartureHours is when the day would like to leave, not a rule: a train or flight outside it is far better than driving many hours;"
             + " arriving in the evening is fine, that day simply has fewer sights. On a change of city, arriving by about 16:00 keeps the afternoon.",
           "Between cities, take a listed train or flight; drive only when the drive is short (about four hours or less) or nothing is listed.",
+          "Never pick one that arrives between midnight and 6:00 when another arrives at a normal hour, unless the preferences ask for a night train.",
           "Legs marked boundTo follow the traveller's choice: pick that kind when any is listed. Otherwise compare time, price and the preferences; on a long leg a flight usually beats a day on the train.",
           "A leg marked askable: the traveller chose the train, but the quickest takes over 12 hours and a flight was found. Pick what you would recommend,"
             + " and set askTraveller false only when the preferences already say they want the train anyway (a sleeper, a fear of flying, loving trains); otherwise true.",
@@ -927,7 +928,7 @@ export function applyTransport(
       leg = { ...leg, airRail: { ...airRail, options: [...(first ? [first] : []), ...rest].slice(0, shownTrains) } };
     }
     // The agent decides, code guards: a long drive is never the pick when a train or flight was found (C2).
-    next[unit.index] = withoutLongDrive({ ...leg, recommendation }, locale);
+    next[unit.index] = withoutNightArrival(withoutLongDrive({ ...leg, recommendation }, locale), locale);
   }
   return next;
 }

@@ -5,6 +5,7 @@ import type { SpotCard, SpotEvidence } from "./spot-card";
 import type { DayOutfit } from "./outfit";
 import type { CityFood } from "./food";
 import type { CityStay } from "./stays";
+import type { TicketFit } from "./ticket-fit";
 import type { TransferLeg } from "./transfer-legs";
 
 export const daySlots = ["morning", "afternoon", "evening"] as const;
@@ -155,6 +156,8 @@ export type PlanDraft = {
   readonly stays?: readonly CityStay[];
   /** What to eat in each city (1.2117 food); absent before it. */
   readonly food?: readonly CityFood[];
+  /** Travel days fitted to the tickets' times (C2, 2026-11-30); absent before it, or when nothing had to change. */
+  readonly ticketFits?: readonly TicketFit[];
 };
 
 export type TripCity = { readonly province: string; readonly city: string };

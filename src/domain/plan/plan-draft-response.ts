@@ -360,6 +360,14 @@ export const planDraftSchema: z.ZodType<PlanDraft> = z.strictObject({
   outfits: z.array(dayOutfitSchema).optional(),
   stays: z.array(cityStaySchema).optional(),
   food: z.array(cityFoodSchema).optional(),
+  ticketFits: z.array(z.strictObject({
+    day: z.number().int().positive(),
+    arrives: z.string().regex(/^\d{2}:\d{2}$/u).nullable(),
+    departs: z.string().regex(/^\d{2}:\d{2}$/u).nullable(),
+    moved: z.array(z.string().min(1)),
+    dropped: z.array(z.string().min(1)),
+    relocated: z.array(z.strictObject({ spotId: z.string().min(1), day: z.number().int().positive() })).optional(),
+  })).optional(),
 });
 
 // The page renders this URL, so it passes the same checks as every other place photo.

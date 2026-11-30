@@ -45,7 +45,8 @@ const copy = {
         case "verify": return `checked ${s.checked}/${s.stops}` + (s.reservations ? ` · ${s.reservations} need booking` : "")
           + (s.moved ? ` · ${s.moved} moved` : "") + (s.closed ? ` · ${s.closed} closed` : "");
         case "transfers": return `${s.estimated}/${s.legs} ${s.legs === 1 ? "leg" : "legs"} estimated` + (s.lookups ? ` · ${s.lookups} lookups` : "");
-        case "drive": return `${s.legs} ${s.legs === 1 ? "leg" : "legs"}` + (s.lookups ? ` · ${s.lookups} lookups` : "");
+        case "drive": return `${s.legs} ${s.legs === 1 ? "leg" : "legs"}` + (s.lookups ? ` · ${s.lookups} lookups` : "")
+          + (s.fitted ? ` · ${s.fitted} ${s.fitted === 1 ? "day" : "days"} fitted to the tickets` : "");
         case "outfit": return `${s.days} ${s.days === 1 ? "day" : "days"} dressed` + (s.extras ? ` · ${s.extras} extras from Meri` : "")
           + (s.no_dates ? " · no travel dates" : s.beyond ? " · dates past the forecast" : s.no_weather ? " · weather not found" : "");
         case "stays": return `${s.found}/${s.cities} ${s.cities === 1 ? "city" : "cities"} with hotels` + (s.picks ? ` · ${s.picks} picked for you` : "");
@@ -115,7 +116,7 @@ const copy = {
         case "verify": return `核实 ${s.checked}/${s.stops}` + (s.reservations ? ` · ${s.reservations} 处需预约` : "")
           + (s.moved ? ` · ${s.moved} 处换日` : "") + (s.closed ? ` · ${s.closed} 处关闭` : "");
         case "transfers": return `估算 ${s.estimated}/${s.legs} 段` + (s.lookups ? ` · 查询 ${s.lookups} 次` : "");
-        case "drive": return `${s.legs} 段路程` + (s.lookups ? ` · 查询 ${s.lookups} 次` : "");
+        case "drive": return `${s.legs} 段路程` + (s.lookups ? ` · 查询 ${s.lookups} 次` : "") + (s.fitted ? ` · ${s.fitted} 天按车票时间调整` : "");
         case "outfit": return `${s.days} 天穿搭` + (s.extras ? ` · Meri 补充 ${s.extras} 样` : "")
           + (s.no_dates ? " · 没有出发日期" : s.beyond ? " · 日期超出预报范围" : s.no_weather ? " · 没查到天气" : "");
         case "stays": return `${s.found}/${s.cities} 座城找到住处` + (s.picks ? ` · 按偏好推荐 ${s.picks} 家` : "");

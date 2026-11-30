@@ -43,3 +43,44 @@ export function withoutLongDrive(leg: TransferLeg, locale: "zh" | "en"): Transfe
     },
   };
 }
+
+/** Arriving before this, after midnight, is no arrival a person would choose (C2: a train landing at 03:19). */
+const earliestArrival = 6 * 60;
+
+const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+
+/**
+ * A pick that arrives between midnight and six becomes the quickest train, flight or flight-then-train
+ * that arrives at a sane hour, when the leg has one; said by code. The traveller's own choice stays,
+ * and so does the pick when nothing better was found.
+ */
+export function withoutNightArrival(leg: TransferLeg, locale: "zh" | "en"): TransferLeg {
+  const pick = leg.recommendation;
+  if (!pick || pick.mode === "drive" || pick.by === "traveller") return leg;
+  const options: Option[] = [
+    ...(leg.trains?.options ?? []).map((train) => ({ mode: "train" as const, code: train.code, durationMinutes: train.durationMinutes, departs: train.departs, arrives: train.arrives })),
+    ...(leg.flights?.options ?? []).map((flight) => ({ mode: "flight" as const, code: flight.flightNo, durationMinutes: flight.durationMinutes, departs: flight.departs, arrives: flight.arrives })),
+    ...(leg.airRail?.options ?? []).map((journey) => ({ mode: "air_rail" as const, code: journey.code, durationMinutes: journey.durationMinutes, departs: journey.departs, arrives: journey.arrives })),
+  ];
+  const picked = options.find(({ mode, code }) => mode === pick.mode
+    && code === (mode === "train" ? pick.trainCode : mode === "flight" ? pick.flightNo : pick.airRailCode));
+  if (!picked || minutesOf(picked.arrives) >= earliestArrival) return leg;
+  const better = options.filter(({ arrives }) => minutesOf(arrives) >= earliestArrival)
+    .sort((left, right) => left.durationMinutes - right.durationMinutes || left.departs.localeCompare(right.departs))[0];
+  if (!better) return leg;
+  const words = { train: locale === "zh" ? "火车" : "train", flight: locale === "zh" ? "航班" : "flight", air_rail: locale === "zh" ? "飞机转火车" : "flight and train" }[better.mode];
+  const reason = locale === "zh"
+    ? `${picked.code} 凌晨 ${picked.arrives} 才到，换成${words} ${better.code}（${better.departs} 出发，${better.arrives} 到）`
+    : `${picked.code} arrives at ${picked.arrives} in the night; ${words} ${better.code} (${better.departs}–${better.arrives}) instead`;
+  return {
+    ...leg,
+    recommendation: {
+      mode: better.mode,
+      trainCode: better.mode === "train" ? better.code : null,
+      flightNo: better.mode === "flight" ? better.code : null,
+      ...(better.mode === "air_rail" ? { airRailCode: better.code } : {}),
+      reason,
+      by: "code",
+    },
+  };
+}

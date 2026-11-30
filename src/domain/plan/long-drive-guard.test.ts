@@ -29,3 +29,18 @@ test("a short drive, a drive with nothing else found, or the traveller's own cho
   const chosen = { ...leg, recommendation: { ...leg.recommendation!, by: "traveller" as const } };
   assert.equal(withoutLongDrive(chosen, "zh"), chosen);
 });
+
+test("a train arriving at 03:19 becomes the quickest that arrives at a sane hour; with none, it stays", async () => {
+  const { withoutNightArrival } = await import("./long-drive-guard");
+  const train = (code: string, departs: string, arrives: string, durationMinutes: number) => ({ code, from: "南京", to: "苏州", departs, arrives, arriveDayOffset: 0, durationMinutes, seats: [] });
+  const night: TransferLeg = {
+    kind: "outbound", day: 1, from: "南京", to: "苏州市", estimate: { status: "estimated", distanceKm: 220, durationMinutes: 170, path: [] },
+    trains: { queriedDate: "2026-12-09", reference: false, checkedAt: "2026-11-30T08:00:00.000Z", options: [train("V3351", "01:30", "03:19", 109), train("G7001", "08:00", "09:10", 70)] },
+    recommendation: { mode: "train", trainCode: "V3351", flightNo: null, reason: "", by: "agent" },
+  };
+  const picked = withoutNightArrival(night, "zh").recommendation;
+  assert.deepEqual([picked?.trainCode, picked?.by], ["G7001", "code"]);
+  assert.match(picked?.reason ?? "", /V3351 凌晨 03:19 才到，换成火车 G7001（08:00 出发，09:10 到）/u);
+  const only = { ...night, trains: { ...night.trains!, options: [night.trains!.options[0]] } };
+  assert.equal(withoutNightArrival(only, "zh"), only);
+});
