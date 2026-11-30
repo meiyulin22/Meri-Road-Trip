@@ -792,6 +792,15 @@ option. An answer with a question once took Kimi past the route's 30 s, so the r
 now 60 s. Research for 大理州 with 大理市 named nominated 洱海, 苍山, 大理古城, 崇圣寺三塔, 喜洲 and
 双廊, all in 大理市, and made no 大理市 card.
 
+**Jev's size limit (2026-11-30).** Live runs met `422 expanded_input_tokens exceeds 32768 tokens`: Jev
+expands each question once per option, with the shared context and all options each time, so 32 spot
+scores with long notes, or one stay question of 20 hotels, went past it while 32 short scores passed. The
+client now estimates each question's expanded size (`expandedSize` in
+[typed-decision.ts](../domain/decision/typed-decision.ts)), sends groups under 22,000 side by side and joins
+their answers; one question past the limit is not sent (`too_large`) and the caller falls back to Kimi as
+for any failure. A free probe showed the estimate runs about 13% under Jev's own count (25,470 against
+28,914), hence the margin. A stay question now lists at most eight hotels.
+
 ### The Plan-and-Execute planner (P1, 2026-11-29)
 
 `PLANNER_MODE=plan-execute` runs [workflows/plan-execute.ts](workflows/plan-execute.ts) instead of
@@ -1228,7 +1237,7 @@ turns Jev on step by step.
 **Spot scores (J2, 2026-11-29).** Before the Plan Agent arranges the days, and only with
 preferences to score against, [spot-shortlist](planner/spot-shortlist.ts) asks Jev one `score` a
 candidate ("how well does it fit the traveller's preferences", five levels from 完全不符合 to
-非常符合; at most 32 questions a request, batches side by side) for every routed city with more
+非常符合; at most 32 questions a request, batches side by side; since 2026-11-30 the client also splits by Jev's expanded size, see below) for every routed city with more
 candidates than its days can hold plus 2. Named spots are not asked and always kept.
 [spot-scores](../domain/plan/spot-scores.ts) keeps the best up to days × stops a day + 2, ties in
 the research order (already the catalog's preference and popularity order), and two indoor spots

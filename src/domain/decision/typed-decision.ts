@@ -28,6 +28,51 @@ export type ScoreQuestion = {
 
 export type DecisionQuestion = ChoiceQuestion | NoulQuestion | ScoreQuestion;
 
+/**
+ * Jev's input limit after it expands a request is 32,768 tokens (live 2026-11-30: "expanded_input_tokens
+ * exceeds 32768 tokens"). The estimate below runs about 13% under Jev's own count (a probe estimated
+ * 25,470, Jev counted 28,914), so groups stop at 22,000: about 25,000 in Jev's count.
+ */
+export const jevExpandedLimit = 22_000;
+
+/**
+ * About how many tokens one question becomes once Jev expands it: the shared context, the question and
+ * all its options, once for each option (a choice's candidates, a score's levels; a probability is two
+ * outcomes), counting a character as a token. It explains the live refusals (32 spot scores with long
+ * notes, two stays of 20 hotels) and the 32 short scores that passed.
+ */
+export function expandedSize(stateSize: number, question: DecisionQuestion): number {
+  const options = question.type === "choice" ? Object.keys(question.criteria).length
+    : question.type === "score" ? question.criteria.length : 2;
+  const own = question.instructions.length + (question.type === "noul" ? 0 : JSON.stringify(question.criteria).length);
+  return options * (stateSize + own);
+}
+
+/**
+ * Questions in groups that each stay under the limit, in their order; null when one question alone is
+ * past it. A request that fits is one group, as before.
+ */
+export function splitBySize(state: unknown, questions: Readonly<Record<string, DecisionQuestion>>, limit = jevExpandedLimit,
+): Record<string, DecisionQuestion>[] | null {
+  const stateSize = JSON.stringify(state ?? null).length;
+  const groups: Record<string, DecisionQuestion>[] = [];
+  let current: Record<string, DecisionQuestion> = {};
+  let size = 0;
+  for (const [id, question] of Object.entries(questions)) {
+    const own = expandedSize(stateSize, question);
+    if (own > limit) return null;
+    if (size + own > limit && Object.keys(current).length > 0) {
+      groups.push(current);
+      current = {};
+      size = 0;
+    }
+    current[id] = question;
+    size += own;
+  }
+  if (Object.keys(current).length > 0) groups.push(current);
+  return groups;
+}
+
 export type ChoiceAnswer = {
   readonly type: "choice";
   readonly choice: string;
@@ -53,6 +98,8 @@ export type ScoreAnswer = {
 export type DecisionAnswer = ChoiceAnswer | NoulAnswer | ScoreAnswer;
 
 export type DecisionFailure =
+  /** One question alone is past the provider's input limit, so no split can send it. */
+  | "too_large"
   | "daily_limit"
   | "rate_limited"
   | "timeout"

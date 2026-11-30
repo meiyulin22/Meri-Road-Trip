@@ -20,7 +20,11 @@ export type StayChoice = {
 export type StayPreference = { readonly kind: string; readonly quote: string };
 
 /** At most this many hotels a stay are listed to Jev; a search returns fewer as a rule. */
-const listedHotels = 20;
+/**
+ * Hotels a Jev question lists. Jev expands each candidate with every other one (2026-11-30: a stay with
+ * 20 hotels went past its 32,768-token limit), so it gets the first eight; Kimi's fallback still sees all.
+ */
+const listedHotels = 8;
 
 const hotelId = (hotel: HotelOption) => `h${hotel.id}`;
 const stayQuestionId = (at: number) => `stay${at}`;

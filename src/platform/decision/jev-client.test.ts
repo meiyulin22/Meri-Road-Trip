@@ -107,3 +107,22 @@ test("a refusal is logged by its field paths and messages, never by the input it
   assert.equal(refusalDetail(JSON.stringify({ error: { message: "invalid criteria", type: "invalid_request" } })), "invalid criteria");
   assert.equal(refusalDetail(JSON.stringify({ code: 422, data: { field: "私人偏好原话" } })), "keys: code,data");
 });
+
+test("a request past Jev's expanded size goes as several, side by side, with answers and tokens joined (2026-11-30)", async () => {
+  const levels = ["低", "中", "高"];
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`s${index}`,
+    { type: "score" as const, instructions: "景".repeat(1_500), criteria: levels }]));
+  const { jev, sent } = client((_url, init) => {
+    const asked = Object.keys((JSON.parse(String(init.body)) as { questions: Record<string, unknown> }).questions);
+    return Response.json({ model: "bocha-jev-v1", answers: Object.fromEntries(asked.map((id) => [id, { type: "score", score: 1, probabilities: { 0: 0.1, 1: 0.8, 2: 0.1 }, confidence: 0.8 }])),
+      usage: { input_tokens: 100 } });
+  });
+  const result = await jev.decide({ preferences: [] }, many);
+  assert.ok(sent.length > 1);
+  assert.equal(result.ok && result.answers.size, 12);
+  assert.equal(result.ok && result.inputTokens, 100 * sent.length);
+
+  const { jev: single, sent: none } = client(() => Response.json(answered));
+  assert.deepEqual(await single.decide({}, { big: { type: "noul", instructions: "长".repeat(20_000) } }), { ok: false, reason: "too_large" });
+  assert.equal(none.length, 0);
+});

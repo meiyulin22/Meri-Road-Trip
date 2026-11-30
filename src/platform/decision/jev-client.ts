@@ -2,12 +2,13 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import type {
-  DecisionAnswer,
-  DecisionProvider,
-  DecisionQuestion,
-  DecisionResult,
-  TypedDecision,
+import {
+  type DecisionAnswer,
+  type DecisionProvider,
+  type DecisionQuestion,
+  type DecisionResult,
+  splitBySize,
+  type TypedDecision,
 } from "@/domain/decision/typed-decision";
 import { createDailyBudget, type DailyBudget } from "@/platform/http/daily-budget";
 import type { Gate } from "@/platform/http/request-pacer";
@@ -152,9 +153,30 @@ export function createJevClient(options: JevClientOptions): TypedDecision {
     provider: options.provider,
     model: options.model,
     async decide(state, questions, signal) {
-      if (!budget) return send(state, questions, signal);
-      const counted = await budget.run(1, () => send(state, questions, signal));
-      return counted.ok ? counted.value : { ok: false, reason: "daily_limit" };
+      // Split by Jev's expanded size, not by count (live 2026-11-30); the parts go side by side, and
+      // one failed part fails the whole decision, which the caller falls back from as before.
+      const groups = splitBySize(state, questions);
+      if (groups === null) {
+        logger.warn({ event: "decision.request.too_large", provider: options.provider, questions: Object.keys(questions).length },
+          "Jev request too large for one question; not sent");
+        return { ok: false, reason: "too_large" };
+      }
+      const one = async (group: Readonly<Record<string, DecisionQuestion>>): Promise<DecisionResult> => {
+        if (!budget) return send(state, group, signal);
+        const counted = await budget.run(1, () => send(state, group, signal));
+        return counted.ok ? counted.value : { ok: false, reason: "daily_limit" };
+      };
+      const results = await Promise.all(groups.map(one));
+      const failed = results.find((result) => !result.ok);
+      if (failed) return failed;
+      const answers = new Map<string, DecisionAnswer>();
+      let inputTokens = 0;
+      for (const result of results) {
+        if (!result.ok) continue;
+        for (const [id, answer] of result.answers) answers.set(id, answer);
+        inputTokens += result.inputTokens;
+      }
+      return { ok: true, answers, inputTokens };
     },
   };
 }
