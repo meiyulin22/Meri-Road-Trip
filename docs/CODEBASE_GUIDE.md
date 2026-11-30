@@ -278,7 +278,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/meri-shell/recent-journey-deletion.ts](../src/components/meri-shell/recent-journey-deletion.ts) | 表现层 | 首页删除请求及请求去重，失败时仍允许重试。 |
 | [src/components/meri-shell/recent-journeys-markup.test.tsx](../src/components/meri-shell/recent-journeys-markup.test.tsx) | 测试（对应模块边界） | 验证旅程导航和操作控件为同级元素，避免交互控件嵌套造成误导航；有封面的卡显示照片，没有的只留插画。；C1：只有示范时显示「示范行程」标题、卡片打开 /samples/…、没有删除；两者都有时出标签 |
 | [src/components/meri-shell/recent-journeys-model.test.ts](../src/components/meri-shell/recent-journeys-model.test.ts) | 测试（对应模块边界） | 验证空/单/多旅程、显示数量、首尾循环切换与交互目标的导航规则。；C1：卡片标题用城市短名 |
-| [src/components/meri-shell/recent-journeys-model.ts](../src/components/meri-shell/recent-journeys-model.ts) | 表现层 | 纯前端规则：最近列表、可见数量、首尾循环的下一索引及点击导航边界。；C1：`journeyCardTitle`，卡片标题为保存的城市短名（大理 · 迪庆），只有省就写省名 |
+| [src/components/meri-shell/recent-journeys-model.ts](../src/components/meri-shell/recent-journeys-model.ts) | 表现层 | 纯前端规则：最近列表、可见数量、首尾循环的下一索引及点击导航边界。；C1：`journeyCardTitle`，卡片标题为保存的城市短名（大理 · 迪庆），只有省就写省名；C2：某城只点名了一个区域时标题用区域名（敦煌） |
 | [src/components/meri-shell/recent-journeys.module.css](../src/components/meri-shell/recent-journeys.module.css) | 表现层 | 最近旅程卡片、轮播箭头及操作样式；局部圆角与透明遮罩柔化两侧卡片及视口切口，中央卡片保持清晰。 |
 | [src/components/meri-shell/recent-journeys.tsx](../src/components/meri-shell/recent-journeys.tsx) | 表现层 | 最近旅程 React 组件，适配 Aceternity Carousel 的居中平移轨道、透视缩放及 Motion 悬停视差；支持循环切换、手势、键盘、导航和删除后的列表更新；有封面照片的卡在插画上叠放该照片。；C1：卡片缩小（224×160），电脑上一排三张；有自己的旅程又有示范时两个标签「继续探索 | 示范行程」，只有示范时只显示「示范行程」；示范卡片标「示范」、按钮「看看这趟」、不能删除 |
 | [src/components/i18n/messages.ts](../src/components/i18n/messages.ts) | 表现层 | 界面文字中英字典（介绍页与示例照片署名、首页、最近旅程、旅程页面各区域、我的旅程列表），英文定结构、中文类型上必须对应，带参数的句子与日期格式为函数；`photoCredits` 提供照片来源确认弹窗、来源按钮和缩小副本说明。；第 2 步加聊天的「额度用完」「演示暂停」两句U1：旅程概览「Meri 记得」的空状态文字。；C1：示范行程的标题、按钮、标记和标签文字 |
@@ -310,7 +310,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/components/trip-workspace/conversation-reveal.test.ts](../src/components/trip-workspace/conversation-reveal.test.ts) | 测试（对应模块边界） | 验证只对已提交文本按字符步进显示，不越界或改写正文。 |
 | [src/components/trip-workspace/conversation-reveal.ts](../src/components/trip-workspace/conversation-reveal.ts) | 表现层 | 已提交助手正文的客户端可见字符数/显示节奏纯函数；不是服务端 token 流。 |
 | [src/components/trip-workspace/destination-choices-card.test.tsx](../src/components/trip-workspace/destination-choices-card.test.tsx) | 测试（对应模块边界） | 验证同市新 spot 可添加、replace 可选已有市、重复 POI 归并及历史/已确认卡禁用。 |
-| [src/components/trip-workspace/destination-choices-card.tsx](../src/components/trip-workspace/destination-choices-card.tsx) | 表现层 | 当前聊天多选卡：每省一行 Embla 横滑、照片在上的地点卡（查照片或下载中显示骨架块、照片淡入，失败或没有照片显示兜底），同偏好归并、统一提交，处理已在行程（勾选锁定）/只读/pending/失败状态，拖动不误勾选；`creditsHref` 为图集和运行时照片提供来源解析地址，署名按钮由 PhotoSourceCredit 先打开确认弹窗，再访问外部作者／原图页；Commons 保留作者、许可与缩小副本说明，提供方自己的照片没有链接。 |
+| [src/components/trip-workspace/destination-choices-card.tsx](../src/components/trip-workspace/destination-choices-card.tsx) | 表现层 | 当前聊天多选卡：每省一行 Embla 横滑、照片在上的地点卡（查照片或下载中显示骨架块、照片淡入，失败或没有照片显示兜底），同偏好归并、统一提交，处理已在行程（勾选锁定）/只读/pending/失败状态，拖动不误勾选；`creditsHref` 为图集和运行时照片提供来源解析地址，署名按钮由 PhotoSourceCredit 先打开确认弹窗，再访问外部作者／原图页；Commons 保留作者、许可与缩小副本说明，提供方自己的照片没有链接。；C2：卡片被浏览器滚进视野（Tab 到勾选框）时撤销原生滚动、让轮播移到那张卡，行不再卡住 |
 | [src/components/trip-workspace/photo-source-dialog.tsx](../src/components/trip-workspace/photo-source-dialog.tsx) | 表现层 | 照片来源确认弹窗：请求同域来源 JSON，展示说明、作者、平台及完整目标网址，确认后才在新标签页访问；加载／失败／重试、取消／关闭／Escape／遮罩关闭及焦点恢复；portal 放在地点卡 label 外，署名点击不触发选卡。 |
 | [src/components/trip-workspace/photo-source-dialog.module.css](../src/components/trip-workspace/photo-source-dialog.module.css) | 样式 | 照片来源弹窗、遮罩、网址预览和按钮样式，适配小屏幕。 |
 | [src/components/trip-workspace/photo-source-dialog.test.tsx](../src/components/trip-workspace/photo-source-dialog.test.tsx) | 测试（对应模块边界） | 验证外部目标白名单、同域 JSON 请求不跟随跳转并带取消信号／no-store、失败／畸形／危险响应拒绝，以及中英文初始署名按钮、无外链和 Commons 缩小副本说明。 |
@@ -523,7 +523,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/domain/plan/flight-connections.test.ts](../src/domain/plan/flight-connections.test.ts) | 测试 | 录下的上海→迪庆经成都转机拼成一趟、同机场和换机场的最短转机时间、等待超过 6 小时、夜里落地接第二天早班。 |
 | [src/domain/plan/air-rail.ts](../src/domain/plan/air-rail.ts) | 领域层 | 1.2114：把飞到中转城市的航班和从那里出发的火车拼成「飞机转火车」：火车至少在落地 2 小时后出发、等待不超过 6 小时，每个航班留到得最早的一趟，总共留最快 3 个；票价是机票加最便宜的座位，没有就是未知。 |
 | [src/domain/plan/air-rail.test.ts](../src/domain/plan/air-rail.test.ts) | 测试 | 2 小时换乘、等待超过 6 小时、没有票价、按总时长排序、夜里落地接第二天早上的车。 |
-| [src/domain/plan/transfer-legs.ts](../src/domain/plan/transfer-legs.ts) | 领域层 | 1.2106：启程、转场、回程三类交通段的类型和每段的状态（估算、出发地没写、不确定、同一座城、没找到、没路、没查）；`transferLegs` 由代码从路线展开后的每一天和出发地列出要估算的段：第 1 天启程，带 `arrivingFrom` 的天转场，最后一天回程（示范日没有回程）。；1.2115 推荐的 `by` 加 `traveller`（用户在计划页切换的）；1.2114 加 `AirRailOption`、`airRail` 和推荐的 `air_rail` / `airRailCode` |
+| [src/domain/plan/transfer-legs.ts](../src/domain/plan/transfer-legs.ts) | 领域层 | 1.2106：启程、转场、回程三类交通段的类型和每段的状态（估算、出发地没写、不确定、同一座城、没找到、没路、没查）；`transferLegs` 由代码从路线展开后的每一天和出发地列出要估算的段：第 1 天启程，带 `arrivingFrom` 的天转场，最后一天回程（示范日没有回程）。；1.2115 推荐的 `by` 加 `traveller`（用户在计划页切换的）；1.2114 加 `AirRailOption`、`airRail` 和推荐的 `air_rail` / `airRailCode`；C2：`legPlaces` 给只点名了一个区域的城市找端点，`transferLegs` 用它代替州/市名 |
 | [src/domain/plan/transfer-legs.test.ts](../src/domain/plan/transfer-legs.test.ts) | 测试 | 多城和单城列出的段、出发地缺失和不确定、示范日没有回程、schema 读新旧计划。 |
 | [src/domain/plan/transport-question.ts](../src/domain/plan/transport-question.ts) | 领域层 | 1.2112：交通提问。启程或回程绑定火车、最快的车超过 12 小时（`longTrainMinutes`）且查到航班时，由代码按真实车次、时长、票价写问题（去程回程合成一个，太长时去掉车次航班号），固定选项「坚持坐火车」「改坐飞机」（「你来定」是卡片自带按钮）；`mentionsTravelMode` 判断偏好里有没有提到火车或飞机（没有就必问）；`transportAnswerOf` 把选项文字换成 train/flight/auto。 |
 | [src/domain/plan/transport-question.test.ts](../src/domain/plan/transport-question.test.ts) | 测试 | 中英文问题文本、两段合问、过长去掉代码、答案对应、偏好关键词。 |
@@ -553,7 +553,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/domain/trip-state/trip-dates.test.ts](../src/domain/trip-state/trip-dates.test.ts) | 测试（对应模块边界） | 验证含首尾计数、任意两项补算第三项、修改哪项决定补算哪项、跨月跨年/闰日，以及近似/非法值不参与。 |
 | [src/domain/trip-state/trip-dates.ts](../src/domain/trip-state/trip-dates.ts) | 领域层 | 开始/结束/时长纯规则：解析精确日期与 N天，按本次修改的字段补算第三项（含首尾计数），近似值与结束早于开始时不补算。 |
 | [src/domain/trip-state/trip-state.test.ts](../src/domain/trip-state/trip-state.test.ts) | 测试（对应模块边界） | 验证草稿初始化、显式目的地选择、默认名称/用户名称保护、patch 校验与字段状态，以及 patch 时日期三项补算。 |
-| [src/domain/trip-state/trip-state.ts](../src/domain/trip-state/trip-state.ts) | 领域层 | 七类权威字段、certainty/source、初始化/patch（patch 时按 trip-dates 补算日期三项）、目的地展示与推荐资格、旧 destination 读取兼容。 |
+| [src/domain/trip-state/trip-state.ts](../src/domain/trip-state/trip-state.ts) | 领域层 | 七类权威字段、certainty/source、初始化/patch（patch 时按 trip-dates 补算日期三项）、目的地展示与推荐资格、旧 destination 读取兼容。；C2：模型起的名字在只加城市时保留，替换或去掉地方时才重新派生，自动名照旧跟随（`onlyAdds`、`defaultTripName`） |
 | [src/domain/trip-state/workspace-conversation.test.ts](../src/domain/trip-state/workspace-conversation.test.ts) | 测试（对应模块边界） | 验证目的地不混入普通 patch、certainty/source、无修改、非法字段及重复修改拒绝。 |
 | [src/domain/trip-state/workspace-conversation.ts](../src/domain/trip-state/workspace-conversation.ts) | 领域层 | 四项模型解释契约，逐项挽救 changes/目的地 edit/三种推荐意图（坏的单项丢弃，只有缺少可用 reply 才失败），另有严格版校验；普通 changes 以当前状态为参照丢弃无变化项后转 user patch；交通可清空为 missing。 |
 | [src/domain/trip/trip-errors.ts](../src/domain/trip/trip-errors.ts) | 领域层 | Trip 输入非法与未找到错误，供服务及 route 区分业务失败。 |
@@ -640,7 +640,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/capabilities/destination/resolve-destination-place.ts](../src/capabilities/destination/resolve-destination-place.ts) | 应用层/用例装配 | 将核验候选映射为 province/place/spot，保留不同 provider 身份及显示细节；同一偏好的多条记录视为一个地点，并给出 exact（namesSamePlace：原话＋行政/景区后缀，可带记录自身市/区县前缀；其他前缀不算）。placeNameStem 给出行政后缀前最短的词干（迪庆藏族自治州 → 迪庆），只用于判断一段文字是否写到这个地方，不用于显示（1.2015）。 |
 | [src/capabilities/destination/search-picks.ts](../src/capabilities/destination/search-picks.ts) | 应用层/用例装配 | 手动搜索结果的噪声过滤：候选里已有行政区答案时，只保留该行政区、名字恰好等于原话的条目，以及以地名后缀结尾的条目；同名的店/公司/节庆（大连上升、大连CS、大连啤酒节）被去掉。天地图把这些也标成 sight，所以只能看名字；旅游区因后缀过长不算行政区。另校验手动添加请求，按完整名称和地区核验单字建议，只返回唯一省/市/spot 偏好。 |
 | [src/capabilities/destination/search-picks.test.ts](../src/capabilities/destination/search-picks.test.ts) | 测试（对应模块边界） | 验证搜索噪声过滤；单字建议完整名称/地区核验、市中心区县差异、同名异地/歧义/境外拒绝、同偏好 POI 合并及添加请求结构。 |
-| [src/capabilities/destination/verified-destination-choice.ts](../src/capabilities/destination/verified-destination-choice.ts) | 应用层/用例装配 | 对持久化卡项按偏好 ID/旧 provider 身份重新验证；已核验省范围有专门处理。 |
+| [src/capabilities/destination/verified-destination-choice.ts](../src/capabilities/destination/verified-destination-choice.ts) | 应用层/用例装配 | 对持久化卡项按偏好 ID/旧 provider 身份重新验证；已核验省范围有专门处理。；C2：卡片上的区域是用户的说法（敦煌）、地图叫敦煌市时，同省同市里同一个地方也算核实通过，按地图的名字保存 |
 
 ### 6.11 Recommendation 应用用例
 
@@ -680,7 +680,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/capabilities/planning/trip-preference-repository-instance.ts](../src/capabilities/planning/trip-preference-repository-instance.ts) | 装配 | 偏好 repository 的生产实例。 |
 | [src/capabilities/planning/planning-handoff-handler.ts](../src/capabilities/planning/planning-handoff-handler.ts) | 应用层 | 组织归属检查后的状态读取、准备度和偏好提取，保存偏好（替换上次的对话提取、跳过用户删除过的），返回禁止缓存的交接结果。U1：手动添加的偏好（计划页或 Workspace）已说过的，不再从对话里重复抽出（相同，或同类且一句包含另一句）。 |
 | [src/capabilities/planning/planning-handoff-route.test.ts](../src/capabilities/planning/planning-handoff-route.test.ts) | 测试 | 验证归属、准备度、偏好保存与替换、删除过的不回来、提取不可用时保留已存的、快照传递和客户端响应解析。 |
-| [src/capabilities/planning/getting-there.ts](../src/capabilities/planning/getting-there.ts) | 应用层 | 1.2107：计划生成后补填一次出发地：请求校验（必须是带天地图坐标、在中国范围内的地点，交通选择四选一）；只对最新的成功运行和它的版本、出发地还空着、行程其他部分没改过时进行；依次写 TripState（出发地，交通方式没填时一并写）、更新版本的 TripState 和计划（只重算启程和回程，转场保留）、把运行的交接换成新的；重发同样的请求能补完中途失败；HTTP 映射（400/404/409/500）。不调用模型。；1.2115：出发地有、交通方式空着时可以只补交通方式（不能回 Workspace），保留已有的开车估算、只跑交通 Agent；每项只能填一次，已有的锁定；计划没有出发地时只补交通方式会被拒（`origin_required`） |
+| [src/capabilities/planning/getting-there.ts](../src/capabilities/planning/getting-there.ts) | 应用层 | 1.2107：计划生成后补填一次出发地：请求校验（必须是带天地图坐标、在中国范围内的地点，交通选择四选一）；只对最新的成功运行和它的版本、出发地还空着、行程其他部分没改过时进行；依次写 TripState（出发地，交通方式没填时一并写）、更新版本的 TripState 和计划（只重算启程和回程，转场保留）、把运行的交接换成新的；重发同样的请求能补完中途失败；HTTP 映射（400/404/409/500）。不调用模型。；1.2115：出发地有、交通方式空着时可以只补交通方式（不能回 Workspace），保留已有的开车估算、只跑交通 Agent；每项只能填一次，已有的锁定；计划没有出发地时只补交通方式会被拒（`origin_required`）；C2：重算转场时同样按点名的区域找端点 |
 | [src/capabilities/planning/plan-weather-refresh.ts](../src/capabilities/planning/plan-weather-refresh.ts) | 应用层 | 2026-11-22：「重新查天气」：按城市重新查最新一版计划里景点的天气（只用已记住的城市中心，不新查天地图），有预报才重新配穿搭并写回同一版；路线和每天不变；没有日期、旅程变了、没计划或还是查不到时不写。 |
 | [src/capabilities/planning/plan-weather-refresh.test.ts](../src/capabilities/planning/plan-weather-refresh.test.ts) | 测试 | 重新查到天气后同一版有预报和穿搭、行程不变；查不到、没日期、旅程变了、没计划时不写。 |
 | [src/capabilities/planning/getting-there.test.ts](../src/capabilities/planning/getting-there.test.ts) | 测试 | 三处写入和只查启程回程、只能填一次与中途失败后补完、计划过期和没有计划、交通方式已有时忽略选择、接口状态码。；1.2115：只补交通方式、只写一次、不查天地图、用已保存出发地的 12306 城市名；没出发地时拒绝；都已填好时拒绝；都不填是坏请求 |

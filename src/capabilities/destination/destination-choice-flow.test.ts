@@ -327,3 +327,18 @@ test("placeNameStem is the shortest stem before the administrative suffix, for m
   assert.equal(placeNameStem("北京市"), "北京");
   assert.equal(placeNameStem("香格里拉"), "香格里拉");
 });
+
+test("a card's spot in the traveller's words verifies against the map's name for the same place (C2, 敦煌 → 敦煌市)", async () => {
+  const dunhuang = { ...meriCandidate, providerId: "tdt-dunhuang", name: "敦煌市", province: "甘肃省", city: "酒泉市",
+    district: "敦煌市", region: "甘肃省酒泉市敦煌市", address: "敦煌市" };
+  const choice = { id: destinationPreferenceId("甘肃省", "酒泉市", "敦煌"), name: "酒泉市", province: "甘肃省", city: "酒泉市", spot: "敦煌" };
+  const verified = await verifyDestinationChoice(choice, { search: async () => ({ status: "success", candidates: [dunhuang] }) });
+  assert.equal(verified.status, "verified");
+  if (verified.status !== "verified") return;
+  assert.equal(verified.pick.place, "酒泉市");
+  assert.equal(verified.pick.spot, "敦煌市");
+  // Another place in the same city is still not this card.
+  const other = await verifyDestinationChoice({ ...choice, id: destinationPreferenceId("甘肃省", "酒泉市", "嘉峪关"), spot: "嘉峪关" },
+    { search: async () => ({ status: "success", candidates: [dunhuang] }) });
+  assert.equal(other.status, "unresolved");
+});

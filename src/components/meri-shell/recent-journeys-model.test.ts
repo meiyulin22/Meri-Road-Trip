@@ -63,6 +63,11 @@ test("a card's title is the saved cities by their short names, a province alone 
   const areas = [{ province: "云南省", places: [{ name: "大理白族自治州", spots: [] }, { name: "迪庆藏族自治州", spots: [] }] }];
   assert.equal(journeyCardTitle({ destination: "云南省 大理白族自治州、迪庆藏族自治州", destinationAreas: areas }), "大理 · 迪庆");
   assert.equal(journeyCardTitle({ destination: "陕西省", destinationAreas: [{ province: "陕西省", places: [] }] }), "陕西");
+  // One named area titles its city; a sight does not.
+  assert.equal(journeyCardTitle({ destination: null, destinationAreas: [
+    { province: "陕西省", places: [{ name: "西安市", spots: ["兵马俑"] }] },
+    { province: "甘肃省", places: [{ name: "酒泉市", spots: ["敦煌市"] }] },
+  ] }), "西安 · 敦煌");
   assert.equal(journeyCardTitle({ destination: "Dalian", destinationAreas: [] }), "Dalian");
   assert.equal(journeyCardTitle({ destination: null, destinationAreas: [] }), null);
 });

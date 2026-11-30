@@ -1,4 +1,5 @@
 import { shortPlaceName } from "@/domain/location/short-place-name";
+import { splitRequested } from "@/domain/plan/plan-draft";
 import type { JourneySummary } from "@/platform/persistence/journey-summary-repository";
 
 /**
@@ -7,7 +8,13 @@ import type { JourneySummary } from "@/platform/persistence/journey-summary-repo
  */
 export function journeyCardTitle(journey: Pick<JourneySummary, "destination" | "destinationAreas">): string | null {
   const places = journey.destinationAreas.flatMap(({ province, places: cities }) =>
-    cities.length > 0 ? cities.map(({ name }) => shortPlaceName(name)) : [shortPlaceName(province.replace(/省$/u, ""))]);
+    cities.length > 0
+      // The one area the traveller named in a city is its title: 敦煌, not 酒泉 (C2, 2026-11-30).
+      ? cities.map(({ name, spots }) => {
+        const { areas } = splitRequested(spots, name);
+        return shortPlaceName(areas.length === 1 ? areas[0] : name);
+      })
+      : [shortPlaceName(province.replace(/省$/u, ""))]);
   return places.length > 0 ? places.join(" · ") : journey.destination;
 }
 

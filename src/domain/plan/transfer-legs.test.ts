@@ -5,7 +5,7 @@ import type { LocationField } from "@/domain/trip-state/trip-state";
 
 import type { DayFrame } from "./plan-draft";
 import { planDraftSchema } from "./plan-draft-response";
-import { originPoint, railQueryDate, transferLegs, type TravelChoice, travelChoiceOf, transportPreferenceFor } from "./transfer-legs";
+import { legPlaces, originPoint, railQueryDate, transferLegs, type TravelChoice, travelChoiceOf, transportPreferenceFor } from "./transfer-legs";
 
 const frame = (day: number, city: string, arrivingFrom: string | null = null): DayFrame =>
   ({ day, date: null, province: "云南省", city, arrivingFrom, focus: null, theme: null });
@@ -101,4 +101,20 @@ test("a trip's transport preference stands for a choice, one to one; none counts
   assert.equal(travelChoiceOf({ state: "known", value: "flight", source: "user" }), "flight");
   assert.equal(travelChoiceOf({ state: "known", value: "flexible", source: "user" }), "auto");
   assert.equal(travelChoiceOf({ state: "missing" }), "auto");
+});
+
+test("a city where the traveller named one area is reached at that area, not the prefecture's centre (C2, 敦煌)", () => {
+  const destination = { state: "known", source: "user", areas: [
+    { province: "陕西省", places: [{ name: "西安市", spots: [] }] },
+    { province: "甘肃省", places: [{ name: "酒泉市", spots: ["敦煌市"] }] },
+    // One area beside a sight still counts; two areas leave the city as it is.
+    { province: "云南省", places: [{ name: "大理白族自治州", spots: ["大理市", "洱海"] }, { name: "迪庆藏族自治州", spots: ["香格里拉市", "德钦县"] }] },
+  ] } as const;
+  const places = legPlaces(destination);
+  assert.deepEqual([...places], [["酒泉市", "敦煌市"], ["大理白族自治州", "大理市"]]);
+  const northWest = [frame(1, "西安市"), frame(4, "酒泉市", "西安市"), frame(6, "酒泉市")];
+  assert.deepEqual(shape(transferLegs(northWest, { state: "known", value: "北京", source: "user" }, "full", places)).map(([kind, , from, to]) => [kind, from, to]), [
+    ["outbound", "北京", "西安市"], ["between", "西安市", "敦煌市"], ["return", "敦煌市", "北京"],
+  ]);
+  assert.deepEqual(legPlaces({ state: "missing" }).size, 0);
 });

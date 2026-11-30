@@ -4,7 +4,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { type FocusEvent, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type UIEvent } from "react";
 
 import type { DestinationChoicesPresentation } from "@/domain/trip-message/trip-message";
 import { groupDestinationChoices } from "@/domain/trip-message/destination-choice-identity";
@@ -122,6 +122,19 @@ function ProvinceRow({ province, children }: { readonly province: string; readon
     }
   }
 
+  // A card brought into view by the browser (a checkbox reached with Tab, a script's scrollIntoView)
+  // scrolls the viewport natively, behind Embla's back: the row then stuck with the first card cut off
+  // and its arrows wrong (C2, 2026-11-30). The native scroll is undone and Embla moves to the card.
+  function handleFocus(event: FocusEvent<HTMLDivElement>): void {
+    const slide = event.target instanceof Element ? event.target.closest("li") : null;
+    const index = slide ? Array.prototype.indexOf.call(slide.parentElement?.children ?? [], slide) : -1;
+    if (emblaApi && index >= 0 && !emblaApi.slidesInView().includes(index)) emblaApi.scrollTo(index, Boolean(reduceMotion));
+  }
+
+  function handleNativeScroll(event: UIEvent<HTMLDivElement>): void {
+    if (event.currentTarget.scrollLeft !== 0) event.currentTarget.scrollLeft = 0;
+  }
+
   // A drag that ends over a card must not also tick its checkbox.
   function suppressDragClick(event: MouseEvent<HTMLDivElement>): void {
     if (event.target instanceof Element && event.target.closest("dialog")) return;
@@ -145,7 +158,7 @@ function ProvinceRow({ province, children }: { readonly province: string; readon
       </span> : null}
     </div>
     <div className={styles.rowViewport} onClickCapture={suppressDragClick} onPointerDownCapture={handlePointerDown}
-      onPointerMoveCapture={handlePointerMove} ref={viewportRef}>
+      onPointerMoveCapture={handlePointerMove} onFocusCapture={handleFocus} onScroll={handleNativeScroll} ref={viewportRef}>
       <ul className={styles.track}>{children}</ul>
     </div>
   </div>;

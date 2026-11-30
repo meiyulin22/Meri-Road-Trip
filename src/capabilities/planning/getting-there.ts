@@ -6,6 +6,7 @@ import type { DayFrame } from "@/domain/plan/plan-draft";
 import type { ReadyPlan } from "@/domain/plan/plan-draft-response";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import {
+  legPlaces,
   originPoint,
   type TransferLeg,
   transferLegs,
@@ -140,7 +141,7 @@ export async function fillGettingThere(
   // and clears only what was said about trains and flights on the way there and back.
   const outcome = request.origin
     ? await planTransfers(
-      transferLegs(frames, tripState.origin, draft.mode).map((leg) => leg.kind === "between" ? kept.get(leg.day) ?? leg : leg),
+      transferLegs(frames, tripState.origin, draft.mode, legPlaces(tripState.destination)).map((leg) => leg.kind === "between" ? kept.get(leg.day) ?? leg : leg),
       deps.transfers, () => {}, originPoint(tripState.origin))
     : { legs: (draft.transfers ?? []).map((leg) => leg.kind === "between" ? leg : driveOnly(leg)), lookups: 0 };
   // Trains for the choice made here, or the trip's own preference (none counts as flexible); a self-driver's car goes with them.

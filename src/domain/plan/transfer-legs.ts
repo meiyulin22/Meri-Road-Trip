@@ -1,7 +1,7 @@
 import type { TransportPreference } from "@/domain/trip-draft/trip-draft";
-import type { LocationField, TripStateField } from "@/domain/trip-state/trip-state";
+import type { DestinationField, LocationField, TripStateField } from "@/domain/trip-state/trip-state";
 
-import type { DayFrame, PlanMode } from "./plan-draft";
+import { type DayFrame, type PlanMode, splitRequested } from "./plan-draft";
 
 /**
  * Getting to the trip, between its cities and home again (1.2106): the setting-off leg before
@@ -230,7 +230,23 @@ function originOf(origin: LocationField): { readonly name: string | null; readon
  * leg between cities, exactly the days the route marks `arrivingFrom`. A preview plan shows only
  * its first day, so it has no way back yet.
  */
-export function transferLegs(frames: readonly DayFrame[], origin: LocationField, mode: PlanMode): TransferLeg[] {
+/**
+ * Where a city's legs start and end when the traveller named one area of it (C2, 2026-11-30): 敦煌 is
+ * filed as 酒泉市 with the area 敦煌市, and 酒泉's centre is some 400 km from it, so trains, flights and
+ * the drive were looked up for the wrong town. A city with no area or several keeps its own name.
+ */
+export function legPlaces(destination: DestinationField): ReadonlyMap<string, string> {
+  if (destination.state !== "known") return new Map();
+  return new Map(destination.areas.flatMap(({ places }) => places.flatMap(({ name, spots }) => {
+    const { areas } = splitRequested(spots, name);
+    return areas.length === 1 ? [[name, areas[0]] as const] : [];
+  })));
+}
+
+export function transferLegs(
+  frames: readonly DayFrame[], origin: LocationField, mode: PlanMode, places: ReadonlyMap<string, string> = new Map(),
+): TransferLeg[] {
+  const placeOf = <T extends string | null>(city: T): T | string => (city === null ? city : places.get(city) ?? city);
   const ordered = [...frames].sort((left, right) => left.day - right.day);
   const first = ordered[0];
   const last = ordered[ordered.length - 1];
@@ -238,13 +254,13 @@ export function transferLegs(frames: readonly DayFrame[], origin: LocationField,
   const start = originOf(origin);
   const pending: TransferEstimate = { status: "not_looked_up" };
   const legs: TransferLeg[] = [
-    { kind: "outbound", day: first.day, from: start.name, to: first.city, estimate: start.status ?? pending },
+    { kind: "outbound", day: first.day, from: start.name, to: placeOf(first.city), estimate: start.status ?? pending },
     ...ordered.filter((frame) => frame.arrivingFrom !== null).map((frame): TransferLeg => ({
-      kind: "between", day: frame.day, from: frame.arrivingFrom, to: frame.city, estimate: pending,
+      kind: "between", day: frame.day, from: placeOf(frame.arrivingFrom), to: placeOf(frame.city), estimate: pending,
     })),
   ];
   if (mode === "full") {
-    legs.push({ kind: "return", day: last.day, from: last.city, to: start.name, estimate: start.status ?? pending });
+    legs.push({ kind: "return", day: last.day, from: placeOf(last.city), to: start.name, estimate: start.status ?? pending });
   }
   return legs;
 }

@@ -36,6 +36,25 @@ test("a confirmed destination generates a name and user names remain authoritati
   assert.deepEqual(later.name, renamed.name);
 });
 
+test("the automatic name follows the cities; a name taken from the first message stays (C2, 2026-11-30)", () => {
+  const twoCities = { state: "known", source: "user", areas: [
+    { province: "云南省", places: [{ name: "迪庆藏族自治州", spots: ["梅里雪山"] }, { name: "丽江市", spots: [] }] },
+  ] } as const;
+  const automatic = applyTripStatePatch(applyTripStatePatch(initializeTripState(draft), { destination: yunnan }), { destination: twoCities });
+  assert.notEqual(automatic.name.state === "known" && automatic.name.value, "迪庆藏族自治州之旅");
+  assert.match(automatic.name.state === "known" ? automatic.name.value : "", /之旅$/u);
+  // The model named the trip from the traveller's words: adding the cities keeps it.
+  const named = initializeTripState({ ...draft, name: { state: "known", value: "云南6天摄影之旅" } });
+  const first = applyTripStatePatch(named, { destination: yunnan });
+  const second = applyTripStatePatch(first, { destination: twoCities });
+  assert.deepEqual([first.name, second.name].map((name) => name.state === "known" && name.value), ["云南6天摄影之旅", "云南6天摄影之旅"]);
+  // Replacing the place instead renames it: the old name would speak of a place no longer in the trip.
+  const replaced = applyTripStatePatch(second, { destination: { state: "known", source: "user", areas: [
+    { province: "广东省", places: [{ name: "潮州市", spots: [] }] },
+  ] } });
+  assert.match(replaced.name.state === "known" ? replaced.name.value : "", /潮州.*之旅$/u);
+});
+
 test("structured destination text derives from province, city and spot", () => {
   assert.equal(destinationText(yunnan), "云南省 迪庆藏族自治州（梅里雪山）");
   assert.equal(destinationText({ state: "missing" }), null);

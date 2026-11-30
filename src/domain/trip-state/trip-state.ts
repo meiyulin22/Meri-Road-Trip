@@ -401,12 +401,19 @@ export function applyTripStatePatch(
     return nextState;
   }
 
+  // A system name follows a changed destination, with one exception (C2, 2026-11-30): a name the model
+  // took from the first message (「云南6天摄影之旅」) stays while cities are only added, since it is the
+  // traveller's trip in words; replacing or removing a place still renames it, as an automatic name
+  // (「云南省之旅」) is always renamed.
+  const automatic = state.destination.state === "known" && state.name.state !== "missing"
+    && state.name.value === defaultTripName(state.destination);
   if (patch.destination?.state === "known" &&
     state.name.state !== "missing" && state.name.source === "system" &&
-    destinationText(state.destination) !== destinationText(patch.destination)) {
+    destinationText(state.destination) !== destinationText(patch.destination) &&
+    (automatic || !onlyAdds(state.destination, patch.destination))) {
     return {
       ...nextState,
-      name: { state: "known", value: `${destinationTitle(patch.destination)}之旅`, source: "system" },
+      name: { state: "known", value: defaultTripName(patch.destination), source: "system" },
     };
   }
 
@@ -426,9 +433,24 @@ function withDefaultName(
 
   return {
     state: "known",
-    value: `${destinationTitle(destination)}之旅`,
+    value: defaultTripName(destination),
     source: "system",
   };
+}
+
+/** Whether the next destination keeps every place of the current one: cities were only added. */
+function onlyAdds(current: DestinationField, next: Extract<DestinationField, { state: "known" }>): boolean {
+  if (current.state !== "known") return true;
+  if (current.legacyText && current.legacyText !== next.legacyText) return false;
+  return current.areas.every(({ province, places }) => {
+    const area = next.areas.find((item) => item.province === province);
+    return area !== undefined && places.every(({ name }) => area.places.some((place) => place.name === name));
+  });
+}
+
+/** The name a trip gets from its destination when nobody named it: 云南省之旅. */
+function defaultTripName(destination: Extract<DestinationField, { state: "known" }>): string {
+  return `${destinationTitle(destination)}之旅`;
 }
 
 /**

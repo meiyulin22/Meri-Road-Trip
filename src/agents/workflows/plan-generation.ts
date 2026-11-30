@@ -34,7 +34,7 @@ import { type PlanProgressEvent, type PlanQuestion, planQuestionSchema, type Pla
 import type { PlanRunUsage, PlanVersion } from "@/domain/plan/plan-run";
 import type { CityCatalog } from "@/domain/catalog/catalog-pick";
 import { type CityResearch, isGrounded, type SpotCard } from "@/domain/plan/spot-card";
-import { originPoint, type TransferLeg, transferLegs, travelChoiceOf } from "@/domain/plan/transfer-legs";
+import { legPlaces, originPoint, type TransferLeg, transferLegs, travelChoiceOf } from "@/domain/plan/transfer-legs";
 import { transportAnswerOf } from "@/domain/plan/transport-question";
 import { railCityOfRegion } from "@/platform/rail/rail-names";
 import { stopVerdict } from "@/domain/plan/availability";
@@ -487,7 +487,7 @@ export function createPlanSteps(deps: PlanGenerationDependencies) {
         return { transfers, transferLookups: pause.transferLookups, usage: suspendData.usage };
       }
       const scope = scopeOf(state);
-      const legs = transferLegs(inputData.plan.frames, state.handoff.tripState.origin, scope.mode);
+      const legs = transferLegs(inputData.plan.frames, state.handoff.tripState.origin, scope.mode, legPlaces(state.handoff.tripState.destination));
       const origin = state.handoff.tripState.origin;
       const outcome = await planTransfers(legs, deps.transfers,
         ({ from, to, done, total }) => emit({ type: "stage.activity", stage: "transfers", activity: { kind: "driving", from, to, done, total } }),

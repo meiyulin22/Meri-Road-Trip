@@ -41,7 +41,13 @@ export async function verifyDestinationChoice(
       : resolution.status === "ambiguous" ? resolution.options : [];
     const matches = picks.some((pick) => pick.place !== null &&
       destinationPreferenceId(pick.province, pick.place, pick.spot) === choice.id);
-    return matches ? { status: "verified", pick: { province: choice.province, place: choice.city, spot: choice.spot ?? null } }
+    if (matches) return { status: "verified", pick: { province: choice.province, place: choice.city, spot: choice.spot ?? null } };
+    // The card says the traveller's word (敦煌) where the map names the place 敦煌市 in the same city:
+    // the same place, saved under the map's name as a search would save it (C2, 2026-11-30).
+    const spot = choice.spot;
+    const named = spot ? picks.find((pick) => pick.province === choice.province && pick.place === choice.city
+      && pick.spot !== null && namesSamePlace(pick.spot, spot)) : undefined;
+    return named ? { status: "verified", pick: { province: choice.province, place: choice.city, spot: named.spot } }
       : { status: "unresolved" };
   }
   const candidates = picksFromSearch(result.candidates).filter((pick) =>
