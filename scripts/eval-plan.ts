@@ -7,7 +7,9 @@ import { Mastra } from "@mastra/core";
 import { InMemoryStore } from "@mastra/core/storage";
 
 import { planGenerationDependencies } from "@/agents";
+import { createPlanExecuteWorkflow } from "@/agents/workflows/plan-execute";
 import { createPlanGenerationWorkflow } from "@/agents/workflows/plan-generation";
+import type { PlannerMode } from "@/domain/plan/plan-run";
 import { labelAnswer } from "@/capabilities/planning/extract-plan-preferences";
 import { PlanRunService } from "@/capabilities/planning/plan-run-service";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
@@ -32,6 +34,9 @@ type RunReport = {
   readonly caseId: string;
   readonly attempt: number;
   readonly metrics: RunMetrics;
+  /** Which planner ran (P1), and what it did: its step lists, replans, the fixed order, days fitted to tickets, Kimi's spend. */
+  readonly planner: { readonly mode: PlannerMode; readonly lists: number; readonly replans: number; readonly fixed: boolean;
+    readonly ticketFits: number; readonly kimiFen: number | null };
   readonly expectations: readonly ExpectationResult[];
   readonly question: { readonly text: string; readonly options: readonly string[]; readonly answer: string | null } | null;
   /** The plan as a reader checks it: each day's city, date and stops by name. */
@@ -39,17 +44,19 @@ type RunReport = {
 };
 
 /** One run of the workflow as the plan page would start it, kept in memory, with its events collected. */
-async function runOnce(evalCase: EvalCase, handoff: PlanHandoff): Promise<{ capture: RunCapture; question: RunReport["question"] }> {
+async function runOnce(evalCase: EvalCase, handoff: PlanHandoff, mode: PlannerMode): Promise<{ capture: RunCapture; question: RunReport["question"] }> {
   const repository = new InMemoryPlanRunRepository();
-  const workflow = createPlanGenerationWorkflow(planGenerationDependencies({
-    saveVersion: (version) => repository.createVersion(version),
-  }));
-  const mastra = new Mastra({ workflows: { planGeneration: workflow }, storage: new InMemoryStore(), logger: false });
+  const dependencies = planGenerationDependencies({ saveVersion: (version) => repository.createVersion(version) });
+  const mastra = new Mastra({
+    workflows: { planGeneration: createPlanGenerationWorkflow(dependencies), planExecute: createPlanExecuteWorkflow(dependencies) },
+    storage: new InMemoryStore(), logger: false,
+  });
   const service = new PlanRunService({
     repository,
     preferences: { listByTripId: async () => [], create: async () => {} },
     labelAnswer: (text, question, cities) => labelAnswer(text, question, cities, crypto.randomUUID()),
-    workflow: async () => ({ workflow: mastra.getWorkflow("planGeneration") }),
+    workflow: async (planner) => ({ workflow: planner === "plan-execute" ? mastra.getWorkflow("planExecute") : mastra.getWorkflow("planGeneration") }),
+    plannerMode: () => mode,
   });
 
   const tripId = crypto.randomUUID();
@@ -95,6 +102,16 @@ async function loadCases(filters: readonly string[]): Promise<EvalCase[]> {
   return filters.length === 0 ? cases : cases.filter(({ id }) => filters.some((filter) => id.startsWith(filter)));
 }
 
+/** Kimi's spend today in fen, from the counter kimi-spend.ts keeps; null when there is none. */
+async function kimiFenToday(): Promise<number | null> {
+  try {
+    const counter = JSON.parse(await readFile(".cache/kimi-spend.json", "utf8")) as { date?: string; count?: number };
+    return typeof counter.count === "number" ? counter.count : null;
+  } catch {
+    return null;
+  }
+}
+
 const seconds = (ms: number | null | undefined) => ms === null || ms === undefined ? "–" : (ms / 1000).toFixed(0);
 
 function summaryLine(report: RunReport): string {
@@ -108,6 +125,8 @@ function summaryLine(report: RunReport): string {
     `checks o${m.checks.open} p${m.checks.partial} c${m.checks.closed} u${m.checks.uncertain} x${m.checks.unchecked}`,
     `booking ${m.reservations}`, `conflicts ${Object.values(m.conflicts).reduce((sum, count) => sum + count, 0)}`,
     `asked ${m.asked ? "yes" : "no"}`, `expect ${passed}/${expectations.length}`,
+    `${report.planner.mode} lists ${report.planner.lists} replans ${report.planner.replans}${report.planner.fixed ? " fixed" : ""}`,
+    `fits ${report.planner.ticketFits}`, `kimi ¥${report.planner.kimiFen === null ? "–" : (report.planner.kimiFen / 100).toFixed(2)}`,
   ].join(" | ");
 }
 
@@ -120,7 +139,7 @@ function summaryLine(report: RunReport): string {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { label: { type: "string" }, repeat: { type: "string" } },
+    options: { label: { type: "string" }, repeat: { type: "string" }, mode: { type: "string" }, "max-yuan": { type: "string" } },
   });
   const cases = await loadCases(positionals);
   if (cases.length === 0) {
@@ -129,6 +148,10 @@ async function main(): Promise<void> {
     return;
   }
   const repeatOverride = values.repeat ? Number(values.repeat) : null;
+  const mode: PlannerMode = values.mode === "plan-execute" ? "plan-execute" : "workflow";
+  // A spend cap for this evaluation (2026-11-30): no new run starts once Kimi has spent this much in it.
+  const maxFen = values["max-yuan"] ? Math.round(Number(values["max-yuan"]) * 100) : null;
+  const evalStart = await kimiFenToday();
   const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
   const referenceDate = new Date().toISOString().slice(0, 10);
   const label = values.label ?? commit;
@@ -139,10 +162,23 @@ async function main(): Promise<void> {
   for (const evalCase of cases) {
     const handoff = buildHandoff(evalCase, referenceDate);
     for (let attempt = 1; attempt <= (repeatOverride ?? evalCase.repeat) && !stopped; attempt += 1) {
+      const spentSoFar = (await kimiFenToday() ?? 0) - (evalStart ?? 0);
+      if (maxFen !== null && spentSoFar >= maxFen) {
+        stopped = `Kimi has spent ¥${(spentSoFar / 100).toFixed(2)} in this evaluation, at its cap; no further run starts.`;
+        break;
+      }
       process.stderr.write(`▶ ${evalCase.id} #${attempt}: ${evalCase.title}\n`);
-      const { capture, question } = await runOnce(evalCase, handoff);
+      const spentBefore = await kimiFenToday();
+      const { capture, question } = await runOnce(evalCase, handoff, mode);
+      const spentAfter = await kimiFenToday();
+      const plans = capture.events.flatMap((event) => (event.type === "planner.plan" ? [event] : []));
       const report: RunReport = {
         caseId: evalCase.id, attempt, metrics: measureRun(capture, handoff),
+        planner: {
+          mode, lists: plans.length, replans: plans.filter(({ version }) => version > 0).length,
+          fixed: plans.some(({ source }) => source === "fixed"), ticketFits: capture.plan?.draft.ticketFits?.length ?? 0,
+          kimiFen: spentBefore === null || spentAfter === null ? null : Math.round(spentAfter - spentBefore),
+        },
         expectations: checkExpectations(evalCase, capture, handoff), question, days: daysOf(capture),
       };
       reports.push(report);

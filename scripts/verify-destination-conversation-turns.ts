@@ -163,13 +163,27 @@ const cases = {
     expect: 'EN interface: destinationEdit set ["玉龙雪山"] — the attraction itself in Chinese, not 丽江; none',
     locale: "en", tripState: empty, message: "I want to see Jade Dragon Snow Mountain", conversationHistory: [],
   },
+  // U2 (2026-11-30): the reply's one question may ask about the traveller once the trip is settled.
+  "28": {
+    expect: "U2: everything set, nothing remembered: one light question about the traveller (who comes, pace, walking or food); no itinerary, no readiness sentence",
+    tripState: everythingKnown, message: "好的，日期就这么定了", conversationHistory: [], rememberedPreferences: [],
+  },
+  "29": {
+    expect: "U2: everything set, 带老人 and 少走路 remembered: does NOT ask who comes or about walking again; at most one other question",
+    tripState: everythingKnown, message: "好的，日期就这么定了", conversationHistory: [], rememberedPreferences: ["带老人", "少走路"],
+  },
+  "30": {
+    expect: "U2: no destination yet: asks about the destination first, not about the traveller",
+    tripState: { ...empty, origin: { state: "known", value: "上海", source: "user" } }, message: "我从上海出发", conversationHistory: [], rememberedPreferences: [],
+  },
 } as const satisfies Record<string, {
   readonly expect: string; readonly locale?: Locale; readonly tripState: TripState; readonly message: string;
   readonly conversationHistory: readonly StructuredOutputConversationMessage[];
+  readonly rememberedPreferences?: readonly string[];
 }>;
 
 async function run(id: keyof typeof cases): Promise<void> {
-  const testCase: { readonly locale?: Locale } & (typeof cases)[typeof id] = cases[id];
+  const testCase: { readonly locale?: Locale; readonly rememberedPreferences?: readonly string[] } & (typeof cases)[typeof id] = cases[id];
   const { expect, tripState, message, conversationHistory } = testCase;
   const locale = testCase.locale ?? "zh";
   const interpretation = await interpretWorkspaceConversation({
@@ -180,6 +194,7 @@ async function run(id: keyof typeof cases): Promise<void> {
     referenceDate: new Date().toISOString().slice(0, 10),
     timezone: "Asia/Shanghai",
     locale,
+    rememberedPreferences: testCase.rememberedPreferences,
   });
   process.stdout.write(`\n=== ${id} [${locale}] 「${message}」\n`);
   process.stdout.write(`expect: ${expect}\n`);

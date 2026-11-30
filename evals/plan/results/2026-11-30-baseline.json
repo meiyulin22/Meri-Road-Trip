@@ -1,0 +1,395 @@
+[
+  {
+    "caseId": "02-lijiang-dali",
+    "seconds": 0,
+    "kimiFen": 0,
+    "days": 5,
+    "stops": 10,
+    "dayProblems": [],
+    "missingNamed": [],
+    "trains": [
+      {
+        "from": "丽江站",
+        "to": "大理站",
+        "date": "2026-12-16",
+        "trainCode": "Y762",
+        "departs": "13:55",
+        "arrives": "17:36",
+        "verdict": "这天没有这趟车"
+      }
+    ],
+    "unsourcedFacts": 20,
+    "answer": {
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-14",
+          "city": "丽江市",
+          "stops": [
+            {
+              "name": "丽江古城（大研古城）",
+              "time": "15:00-18:00",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            },
+            {
+              "name": "四方街及古城夜景",
+              "time": "19:00-20:30",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-15",
+          "city": "丽江市",
+          "stops": [
+            {
+              "name": "黑龙潭公园",
+              "time": "09:30-11:30",
+              "openingHours": "08:00-18:00",
+              "needsBooking": false
+            },
+            {
+              "name": "束河古镇",
+              "time": "14:00-17:30",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-16",
+          "city": "丽江市 → 大理白族自治州",
+          "stops": [
+            {
+              "name": "丽江古城晨间漫步",
+              "time": "09:00-11:00",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            },
+            {
+              "name": "大理古城",
+              "time": "18:30-20:30",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-17",
+          "city": "大理白族自治州",
+          "stops": [
+            {
+              "name": "洱海生态廊道（才村段）",
+              "time": "09:30-12:00",
+              "openingHours": "全天开放；骑行及观光车服务通常为08:00-19:00",
+              "needsBooking": false
+            },
+            {
+              "name": "喜洲古镇",
+              "time": "14:30-17:30",
+              "openingHours": "全天开放；镇内部分院落通常为09:00-17:00",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 5,
+          "date": "2026-12-18",
+          "city": "大理白族自治州",
+          "stops": [
+            {
+              "name": "双廊古镇",
+              "time": "10:00-13:00",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            },
+            {
+              "name": "双廊洱海滨水步道",
+              "time": "14:30-16:30",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            }
+          ]
+        }
+      ],
+      "trains": [
+        {
+          "from": "丽江站",
+          "to": "大理站",
+          "date": "2026-12-16",
+          "trainCode": "Y762",
+          "departs": "13:55",
+          "arrives": "17:36"
+        }
+      ]
+    }
+  },
+  {
+    "caseId": "04-three-cities-preferences",
+    "seconds": 0,
+    "kimiFen": 0,
+    "days": 4,
+    "stops": 14,
+    "dayProblems": [],
+    "missingNamed": [],
+    "trains": [
+      {
+        "from": "大理站",
+        "to": "丽江站",
+        "date": "2026-12-15",
+        "trainCode": "C373",
+        "departs": "08:40",
+        "arrives": "10:25",
+        "verdict": "时刻不对（实际 09:13 出发）"
+      },
+      {
+        "from": "丽江站",
+        "to": "香格里拉站",
+        "date": "2026-12-16",
+        "trainCode": "C123",
+        "departs": "16:10",
+        "arrives": "17:32",
+        "verdict": "这天没有这趟车"
+      }
+    ],
+    "unsourcedFacts": 28,
+    "answer": {
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-14",
+          "city": "大理白族自治州（大理市）",
+          "stops": [
+            {
+              "name": "崇圣寺三塔文化旅游区",
+              "time": "08:00-10:00",
+              "openingHours": "07:30-18:30",
+              "needsBooking": false
+            },
+            {
+              "name": "苍山洗马潭索道及洗马潭景区",
+              "time": "10:30-14:30",
+              "openingHours": "08:30-16:30（索道冬季可能因大风、冰雪临时停运）",
+              "needsBooking": true
+            },
+            {
+              "name": "洱海生态廊道（才村—龙龛段骑行或散步）",
+              "time": "15:00-17:00",
+              "openingHours": "全天开放，建议日间前往",
+              "needsBooking": false
+            },
+            {
+              "name": "大理古城（人民路、洋人街、五华楼）",
+              "time": "17:30-20:00",
+              "openingHours": "全天开放",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-15",
+          "city": "大理白族自治州 → 丽江市",
+          "stops": [
+            {
+              "name": "白沙古镇及白沙壁画",
+              "time": "11:30-13:30",
+              "openingHours": "古镇全天开放；白沙壁画通常08:30-17:30",
+              "needsBooking": false
+            },
+            {
+              "name": "黑龙潭公园（远眺玉龙雪山）",
+              "time": "14:15-15:30",
+              "openingHours": "07:00-19:00",
+              "needsBooking": false
+            },
+            {
+              "name": "木府",
+              "time": "16:00-17:20",
+              "openingHours": "08:30-17:30",
+              "needsBooking": false
+            },
+            {
+              "name": "丽江古城（大水车、四方街、狮子山夜景）",
+              "time": "18:00-20:30",
+              "openingHours": "全天开放；狮子山观景区域通常08:30-22:00",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-16",
+          "city": "丽江市 → 迪庆藏族自治州（香格里拉市）",
+          "stops": [
+            {
+              "name": "玉龙雪山冰川公园大索道及观景栈道",
+              "time": "07:30-11:30",
+              "openingHours": "景区通常07:00-16:00；索道分时段运营，风雪天气可能停运",
+              "needsBooking": true
+            },
+            {
+              "name": "蓝月谷",
+              "time": "11:45-13:30",
+              "openingHours": "07:00-17:00（包含在玉龙雪山景区游览范围内）",
+              "needsBooking": false
+            },
+            {
+              "name": "独克宗古城、龟山公园及大佛寺转经筒",
+              "time": "18:30-20:30",
+              "openingHours": "古城全天开放；龟山公园及大佛寺通常08:00-21:00",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-17",
+          "city": "迪庆藏族自治州（香格里拉市）",
+          "stops": [
+            {
+              "name": "噶丹·松赞林寺",
+              "time": "08:00-10:30",
+              "openingHours": "07:30-18:00",
+              "needsBooking": false
+            },
+            {
+              "name": "普达措国家公园（属都湖及冬季高山草甸景观）",
+              "time": "11:30-15:30",
+              "openingHours": "08:30-16:00（冬季开放区域和末班观光车时间可能调整）",
+              "needsBooking": true
+            },
+            {
+              "name": "纳帕海依拉草原（环湖观景、冬季候鸟与雪山远景）",
+              "time": "16:30-18:00",
+              "openingHours": "全天开放，建议在天黑前结束环湖",
+              "needsBooking": false
+            }
+          ]
+        }
+      ],
+      "trains": [
+        {
+          "from": "大理站",
+          "to": "丽江站",
+          "date": "2026-12-15",
+          "trainCode": "C373（参考车次，2026年12月具体车次与时刻须以12306最终公告为准）",
+          "departs": "08:40",
+          "arrives": "10:25"
+        },
+        {
+          "from": "丽江站",
+          "to": "香格里拉站",
+          "date": "2026-12-16",
+          "trainCode": "C123（参考车次，2026年12月具体车次与时刻须以12306最终公告为准）",
+          "departs": "16:10",
+          "arrives": "17:32"
+        }
+      ]
+    }
+  },
+  {
+    "caseId": "10-xian-chengdu-walking",
+    "seconds": 0,
+    "kimiFen": 0,
+    "days": 4,
+    "stops": 6,
+    "dayProblems": [],
+    "missingNamed": [],
+    "trains": [
+      {
+        "from": "西安北站",
+        "to": "成都东站",
+        "date": "2026-12-17",
+        "trainCode": "D1917",
+        "departs": "09:07",
+        "arrives": "13:06",
+        "verdict": "时刻不对（实际 07:55 出发）"
+      }
+    ],
+    "unsourcedFacts": 12,
+    "answer": {
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-15",
+          "city": "西安市",
+          "stops": [
+            {
+              "name": "陕西历史博物馆",
+              "time": "10:00-12:00（出租车直达馆口，使用电梯，控制连续步行）",
+              "openingHours": "冬季通常09:00-17:30，16:00停止入馆，周一闭馆；以官方公告为准",
+              "needsBooking": true
+            },
+            {
+              "name": "大雁塔北广场",
+              "time": "16:00-17:00（仅广场短停，不登塔、不安排大唐不夜城步行夜游）",
+              "openingHours": "广场全天开放",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-16",
+          "city": "西安市",
+          "stops": [
+            {
+              "name": "秦始皇帝陵博物院（兵马俑）",
+              "time": "09:00-12:30（07:50左右乘网约车出发；参观一、二、三号坑，申请轮椅并利用景区交通，午后返酒店休息）",
+              "openingHours": "冬季通常08:30-18:00，17:00停止检票；以官方公告为准",
+              "needsBooking": true
+            }
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-17",
+          "city": "西安市 → 成都市",
+          "stops": [
+            {
+              "name": "人民公园及鹤鸣茶社",
+              "time": "16:00-17:30（抵达、入住并午休后前往，以茶座休息为主，不串联宽窄巷子）",
+              "openingHours": "公园通常06:00-22:00；茶社营业时间以现场为准",
+              "needsBooking": false
+            }
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-18",
+          "city": "成都市",
+          "stops": [
+            {
+              "name": "成都大熊猫繁育研究基地",
+              "time": "08:00-11:00（提前准备轮椅，乘坐园内观光车，仅选择1—2个主要场馆，午间返酒店休息）",
+              "openingHours": "淡季通常08:00-17:30，17:00停止入园；以官方公告为准",
+              "needsBooking": true
+            },
+            {
+              "name": "四川博物院",
+              "time": "14:30-16:30（出租车往返，使用无障碍设施，按体力随时结束）",
+              "openingHours": "通常09:00-17:00，16:00停止入馆，周一闭馆；以官方公告为准",
+              "needsBooking": true
+            }
+          ]
+        }
+      ],
+      "trains": [
+        {
+          "from": "西安北站",
+          "to": "成都东站",
+          "date": "2026-12-17",
+          "trainCode": "D1917（规划参考，车次及时刻以12306为准）",
+          "departs": "09:07",
+          "arrives": "13:06"
+        }
+      ]
+    }
+  }
+]

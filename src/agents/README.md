@@ -820,6 +820,17 @@ train is cleared. The roads are looked up for the fitted days, and each changed 
 shows. A pick that lands between midnight and six is replaced by one at a sane hour when there is one.
 In Plan-and-Execute, `drive` now needs `transport`.
 
+**Evaluation E (2026-11-30, about ¥10 of Kimi).** Cases 02, 04 and 10, each once per planner, with free
+12306 trains, no flight search and the check at 12 searches (`PLAN_VERIFY_MAX_SEARCHES`); results in
+`evals/plan/results/2026-11-30-e-*.json`. All six succeeded and met their expectations. Plan-and-Execute wrote
+one list each, needed no replan and never fell back to the fixed order; it took 230–311 s against 199–274 s
+for the workflow (the list call and its order: the transport ran beside the days, not beside the check) at
+the same Kimi spend, about ¥1.3–1.75 a run. Jev answered 2 of 6 ticket picks itself (0.998), Kimi the
+other 4 below the 0.7 threshold; no request was refused after the size split. The baseline
+(`scripts/eval-baseline.ts`) asked Kimi for the same trips in one go with no tools: days and cities were
+right, but of the 4 trains it named none was right on 12306 (2 not running that day, 2 at another time),
+and its ~60 opening and booking claims carried no source. Three cases is a direction, not a statistic.
+
 ### The Plan-and-Execute planner (P1, 2026-11-29)
 
 `PLANNER_MODE=plan-execute` runs [workflows/plan-execute.ts](workflows/plan-execute.ts) instead of

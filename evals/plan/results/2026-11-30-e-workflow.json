@@ -1,0 +1,447 @@
+{
+  "label": "e-workflow",
+  "commit": "90c3cbc",
+  "referenceDate": "2026-11-30",
+  "startedAt": "2026-11-30T15:40:50.984Z",
+  "finishedAt": "2026-11-30T15:52:50.781Z",
+  "stopped": null,
+  "cases": [
+    "02-lijiang-dali",
+    "04-three-cities-preferences",
+    "10-xian-chengdu-walking"
+  ],
+  "runs": [
+    {
+      "caseId": "02-lijiang-dali",
+      "attempt": 1,
+      "metrics": {
+        "status": "succeeded",
+        "errorCode": null,
+        "durationMs": 198824,
+        "stageMs": {
+          "scope": 2,
+          "research": 2663,
+          "map": 2,
+          "route": 36947,
+          "days": 32259,
+          "transfers": 16074,
+          "verify": 43424,
+          "drive": 651,
+          "stays": 6173,
+          "outfit": 14449,
+          "food": 82851,
+          "photos": 13,
+          "save": 0
+        },
+        "inputTokens": 31179,
+        "outputTokens": 13489,
+        "searches": {
+          "research": 0,
+          "verify": 12
+        },
+        "mapLookups": 4,
+        "mapStopped": false,
+        "routeAttempts": 1,
+        "dayRetries": 0,
+        "routeSource": "agent",
+        "asked": false,
+        "cities": {
+          "selected": 2,
+          "routed": 2,
+          "omitted": 0
+        },
+        "cards": {
+          "total": 24,
+          "sourced": 0,
+          "catalog": 11
+        },
+        "requested": {
+          "total": 0,
+          "scheduled": 0
+        },
+        "days": {
+          "total": 5,
+          "empty": 0,
+          "stops": 11
+        },
+        "checks": {
+          "open": 5,
+          "partial": 0,
+          "closed": 0,
+          "uncertain": 0,
+          "unchecked": 6
+        },
+        "reservations": 5,
+        "conflicts": {},
+        "unverifiedFields": 22,
+        "repair": {
+          "rounds": 0,
+          "moved": 0
+        }
+      },
+      "planner": {
+        "mode": "workflow",
+        "lists": 0,
+        "replans": 0,
+        "fixed": false,
+        "ticketFits": 0,
+        "kimiFen": 131
+      },
+      "expectations": [
+        {
+          "name": "mode",
+          "passed": true,
+          "detail": "full"
+        },
+        {
+          "name": "keeps all cities",
+          "passed": true,
+          "detail": "routed 丽江市、大理白族自治州; left out none"
+        },
+        {
+          "name": "at most 3 stops a day",
+          "passed": true,
+          "detail": "most 3"
+        },
+        {
+          "name": "no empty days",
+          "passed": true,
+          "detail": "none empty"
+        }
+      ],
+      "question": null,
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-14",
+          "city": "丽江市",
+          "stops": [
+            "丽江古城 (morning)",
+            "九鼎龙潭 (afternoon)"
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-15",
+          "city": "丽江市",
+          "stops": [
+            "拉市海 (morning)",
+            "白沙古镇 (afternoon)"
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-16",
+          "city": "大理白族自治州",
+          "stops": [
+            "崇圣寺三塔 (afternoon)",
+            "大理古城 (evening)"
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-17",
+          "city": "大理白族自治州",
+          "stops": [
+            "喜洲镇 (morning)",
+            "周城村 (afternoon)",
+            "洱海 (evening)"
+          ]
+        },
+        {
+          "day": 5,
+          "date": "2026-12-18",
+          "city": "大理白族自治州",
+          "stops": [
+            "双廊镇 (morning)",
+            "南诏风情岛 (afternoon)"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "04-three-cities-preferences",
+      "attempt": 1,
+      "metrics": {
+        "status": "succeeded",
+        "errorCode": null,
+        "durationMs": 247280,
+        "stageMs": {
+          "scope": 1,
+          "research": 5488,
+          "map": 1,
+          "route": 12966,
+          "days": 71180,
+          "transfers": 28524,
+          "verify": 41299,
+          "drive": 1345,
+          "stays": 12702,
+          "outfit": 25610,
+          "food": 114983,
+          "photos": 7,
+          "save": 0
+        },
+        "inputTokens": 37348,
+        "outputTokens": 15503,
+        "searches": {
+          "research": 0,
+          "verify": 12
+        },
+        "mapLookups": 9,
+        "mapStopped": false,
+        "routeAttempts": 1,
+        "dayRetries": 0,
+        "routeSource": "agent",
+        "asked": false,
+        "cities": {
+          "selected": 3,
+          "routed": 3,
+          "omitted": 0
+        },
+        "cards": {
+          "total": 36,
+          "sourced": 0,
+          "catalog": 13
+        },
+        "requested": {
+          "total": 0,
+          "scheduled": 0
+        },
+        "days": {
+          "total": 4,
+          "empty": 0,
+          "stops": 13
+        },
+        "checks": {
+          "open": 5,
+          "partial": 0,
+          "closed": 0,
+          "uncertain": 1,
+          "unchecked": 7
+        },
+        "reservations": 4,
+        "conflicts": {},
+        "unverifiedFields": 26,
+        "repair": {
+          "rounds": 0,
+          "moved": 0
+        }
+      },
+      "planner": {
+        "mode": "workflow",
+        "lists": 0,
+        "replans": 0,
+        "fixed": false,
+        "ticketFits": 0,
+        "kimiFen": 150
+      },
+      "expectations": [
+        {
+          "name": "mode",
+          "passed": true,
+          "detail": "full"
+        },
+        {
+          "name": "keeps all cities",
+          "passed": true,
+          "detail": "routed 大理白族自治州、丽江市、迪庆藏族自治州; left out none"
+        },
+        {
+          "name": "asks",
+          "passed": true,
+          "detail": "did not ask"
+        },
+        {
+          "name": "no empty days",
+          "passed": true,
+          "detail": "none empty"
+        }
+      ],
+      "question": null,
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-14",
+          "city": "大理白族自治州",
+          "stops": [
+            "鸡足山 (morning)",
+            "崇圣寺三塔 (afternoon)",
+            "天龙八部影视城 (afternoon)",
+            "喜洲镇 (evening)"
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-15",
+          "city": "丽江市",
+          "stops": [
+            "玉龙雪山 (afternoon)",
+            "牦牛坪 (afternoon)",
+            "蓝月谷 (evening)"
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-16",
+          "city": "迪庆藏族自治州",
+          "stops": [
+            "松赞林寺 (afternoon)",
+            "独克宗古城 (afternoon)",
+            "龟山公园 (evening)"
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-17",
+          "city": "迪庆藏族自治州",
+          "stops": [
+            "梅里雪山 (morning)",
+            "飞来寺观景区 (morning)",
+            "雨崩村 (afternoon)"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "10-xian-chengdu-walking",
+      "attempt": 1,
+      "metrics": {
+        "status": "succeeded",
+        "errorCode": null,
+        "durationMs": 273655,
+        "stageMs": {
+          "scope": 1,
+          "research": 4779,
+          "map": 0,
+          "route": 31225,
+          "days": 28628,
+          "transfers": 20654,
+          "verify": 60561,
+          "drive": 227,
+          "outfit": 17398,
+          "stays": 17557,
+          "food": 148221,
+          "photos": 8,
+          "save": 0
+        },
+        "inputTokens": 33269,
+        "outputTokens": 16156,
+        "searches": {
+          "research": 0,
+          "verify": 10
+        },
+        "mapLookups": 15,
+        "mapStopped": false,
+        "routeAttempts": 1,
+        "dayRetries": 0,
+        "routeSource": "agent",
+        "asked": false,
+        "cities": {
+          "selected": 2,
+          "routed": 2,
+          "omitted": 0
+        },
+        "cards": {
+          "total": 25,
+          "sourced": 0,
+          "catalog": 6
+        },
+        "requested": {
+          "total": 1,
+          "scheduled": 1
+        },
+        "days": {
+          "total": 4,
+          "empty": 0,
+          "stops": 6
+        },
+        "checks": {
+          "open": 5,
+          "partial": 0,
+          "closed": 0,
+          "uncertain": 0,
+          "unchecked": 1
+        },
+        "reservations": 3,
+        "conflicts": {},
+        "unverifiedFields": 12,
+        "repair": {
+          "rounds": 0,
+          "moved": 0
+        }
+      },
+      "planner": {
+        "mode": "workflow",
+        "lists": 0,
+        "replans": 0,
+        "fixed": false,
+        "ticketFits": 0,
+        "kimiFen": 150
+      },
+      "expectations": [
+        {
+          "name": "mode",
+          "passed": true,
+          "detail": "full"
+        },
+        {
+          "name": "keeps all cities",
+          "passed": true,
+          "detail": "routed 西安市、成都市; left out none"
+        },
+        {
+          "name": "scheduled 兵马俑",
+          "passed": true,
+          "detail": "秦始皇兵马俑、书院门、西安钟楼、都江堰水利工程、武侯祠、宽窄巷子"
+        },
+        {
+          "name": "at most 3 stops a day",
+          "passed": true,
+          "detail": "most 2"
+        },
+        {
+          "name": "no empty days",
+          "passed": true,
+          "detail": "none empty"
+        }
+      ],
+      "question": null,
+      "days": [
+        {
+          "day": 1,
+          "date": "2026-12-15",
+          "city": "西安市",
+          "stops": [
+            "西安钟楼 (morning)",
+            "书院门 (afternoon)"
+          ]
+        },
+        {
+          "day": 2,
+          "date": "2026-12-16",
+          "city": "西安市",
+          "stops": [
+            "秦始皇兵马俑 (morning)"
+          ]
+        },
+        {
+          "day": 3,
+          "date": "2026-12-17",
+          "city": "成都市",
+          "stops": [
+            "武侯祠 (afternoon)",
+            "宽窄巷子 (evening)"
+          ]
+        },
+        {
+          "day": 4,
+          "date": "2026-12-18",
+          "city": "成都市",
+          "stops": [
+            "都江堰水利工程 (morning)"
+          ]
+        }
+      ]
+    }
+  ]
+}

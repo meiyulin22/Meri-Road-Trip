@@ -27,6 +27,8 @@ export interface InterpretWorkspaceConversationInput {
   readonly mode?: "conversation" | "opening";
   /** The language chosen on the landing page; the model may follow a user who writes in another. */
   readonly locale: Locale;
+  /** What Meri already remembers for the trip, by label (U2); absent where it was not read. */
+  readonly rememberedPreferences?: readonly string[];
 }
 
 export class InvalidWorkspaceConversationRequestError extends Error {
@@ -113,6 +115,7 @@ export async function interpretWorkspaceConversation(
         timezone: input.timezone,
         mode: input.mode,
         locale: input.locale,
+        rememberedPreferences: input.rememberedPreferences,
       }),
       userMessage: input.message,
       conversationHistory: input.conversationHistory,

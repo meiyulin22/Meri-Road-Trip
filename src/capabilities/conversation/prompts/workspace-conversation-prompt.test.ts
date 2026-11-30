@@ -104,3 +104,17 @@ test("the English prompt teaches with English examples and passes places on in C
     assert.match(prompt("conversation", "zh"), rule);
   }
 });
+
+test("with the destination and dates set and nothing remembered, one light question about the traveller is allowed (U2)", () => {
+  const settled: TripState = { ...tripState, startDate: { state: "known", value: "2026-12-08", source: "user" }, duration: { state: "known", value: "6天", source: "user" } };
+  const build = (rememberedPreferences?: readonly string[]) => buildWorkspaceConversationSystemPrompt({
+    tripState: settled, referenceDate: "2026-11-30", timezone: "Asia/Shanghai", locale: "zh", rememberedPreferences,
+  });
+  assert.match(build([]), /your one question may ask lightly about the traveller/u);
+  // Something remembered: listed, and not asked about again.
+  assert.match(build(["带老人"]), /already remembers about the traveller: 带老人\. Do not ask about these again\./u);
+  assert.doesNotMatch(build(["带老人"]), /may ask lightly/u);
+  // Without the list the prompt is as before.
+  assert.equal(build(undefined), buildWorkspaceConversationSystemPrompt({ tripState: settled, referenceDate: "2026-11-30", timezone: "Asia/Shanghai", locale: "zh" }));
+  assert.doesNotMatch(build(undefined), /remembers/u);
+});

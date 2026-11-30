@@ -14,7 +14,14 @@ import { modelDeadlineMs } from "@/platform/llm/moonshot-chat-model";
 
 /** Searches at once, and per run; enough for about 3 spots a day over a week. */
 const searchConcurrency = 4;
-export const maxVerifySearches = 24;
+/**
+ * Kimi searches the check may spend in one run. PLAN_VERIFY_MAX_SEARCHES lowers it, for the evaluation's
+ * budget (2026-11-30); unset, 24 as before.
+ */
+export const maxVerifySearches = (() => {
+  const value = Number(process.env.PLAN_VERIFY_MAX_SEARCHES);
+  return Number.isInteger(value) && value > 0 && value <= 24 ? value : 24;
+})();
 const resultsPerSearch = 4;
 const extractTimeoutMs = 45_000;
 const maxQuoteCharacters = 120;

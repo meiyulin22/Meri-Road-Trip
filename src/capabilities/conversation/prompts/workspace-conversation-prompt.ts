@@ -15,6 +15,8 @@ export interface WorkspaceConversationPromptContext {
   readonly mode?: "conversation" | "opening";
   /** The language chosen on the landing page: the reply's default language. */
   readonly locale: Locale;
+  /** What Meri already remembers about the traveller for this trip, by label (U2). */
+  readonly rememberedPreferences?: readonly string[];
 }
 
 /**
@@ -25,8 +27,23 @@ export interface WorkspaceConversationPromptContext {
  */
 const chinaScopeGuidance = `Meri plans trips to destinations in China, for travellers from any country. The supported province-level regions include Hong Kong, Macao and Taiwan, subject to provider verification. Only when the user names a destination outside China, briefly say that Meri currently plans trips within China only, without the words 国内 or 国外; do not recommend that place, propose adding it, or relocate it into a Chinese province. For a purely out-of-scope request use presentationIntent "none" and destinationEdit operation "none". Otherwise never mention this scope, and never ask whether the trip is in China or abroad. Preserve existing TripState; do not remove saved places merely because they are outside current coverage.`;
 
+/**
+ * Preference collection, the prompt half (U2, 2026-11-30): once the destination and dates are set and
+ * nothing is known about the traveller, the reply's one question may ask, lightly, who is coming, the
+ * pace, how much walking, or food. It never blocks the trip and is not asked twice; the plan works
+ * without preferences. What is remembered is listed so the model does not ask about it again.
+ */
+function preferenceGuidance(tripState: TripState, remembered: readonly string[] | undefined): string {
+  if (remembered === undefined) return "";
+  const known = remembered.length > 0 ? `Meri already remembers about the traveller: ${remembered.slice(0, 12).join("; ")}. Do not ask about these again.` : "Meri remembers nothing about the traveller yet.";
+  const settled = tripState.destination.state === "known" && tripState.startDate.state !== "missing" && tripState.duration.state !== "missing";
+  return `${known}${settled && remembered.length === 0
+    ? " The destination and dates are set: when nothing else needs asking, your one question may ask lightly about the traveller, such as who is coming along, the pace, how much walking suits them, or food they avoid. Ask it at most once in the conversation and never as a condition for planning."
+    : ""}`;
+}
+
 export function buildWorkspaceConversationSystemPrompt({
-  tripState, referenceDate, timezone, mode = "conversation", locale,
+  tripState, referenceDate, timezone, mode = "conversation", locale, rememberedPreferences,
 }: WorkspaceConversationPromptContext): string {
   const language = replyLanguageGuidance(locale);
   const context = `Reference date: ${referenceDate}\nTimezone: ${timezone}\nCurrent authoritative TripState: ${JSON.stringify(tripState)}\nCurrent destination: ${destinationText(tripState.destination) ?? "missing"}`;
@@ -60,5 +77,5 @@ Generate plan produces the plan, not this conversation. Never write an itinerary
 
 Nothing here looks up real-world conditions. For prices, opening hours, crowd levels, and road, trail or transport status, say you cannot look them up yet instead of answering. For weather and climate you may describe the general seasonal character from common knowledge — dry or rainy season, warm or cold, whether snow is likely — framed as what is typical, never as current conditions. Give no temperatures, rainfall or other numbers: ${weatherCounterExample[locale]} is exactly the kind of answer not to give. Suggest checking the forecast closer to departure.
 
-Ask at most one question per reply: a reply with two question marks, or one sentence asking for origin, dates and duration together, is wrong. Pick the single most useful thing to ask.`;
+Ask at most one question per reply: a reply with two question marks, or one sentence asking for origin, dates and duration together, is wrong. Pick the single most useful thing to ask.${rememberedPreferences === undefined ? "" : `\n${preferenceGuidance(tripState, rememberedPreferences)}`}`;
 }

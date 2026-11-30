@@ -39,6 +39,7 @@ import { resolveDestinationPlace } from "@/capabilities/destination/resolve-dest
 import { withChoiceImages } from "@/capabilities/destination/place-images";
 import { logger, logEvents } from "@/platform/observability/logger";
 import { tripMessageService } from "@/capabilities/conversation/trip-message-service-instance";
+import { tripPreferenceRepository } from "@/capabilities/planning/trip-preference-repository-instance";
 import { kimiRefusalOf, type KimiRefusal } from "@/platform/llm/kimi-spend";
 import { serializeError } from "@/platform/observability/serialize-error";
 import { kimiRequestRefusal } from "@/platform/http/visitor-limits";
@@ -177,6 +178,9 @@ export async function POST(request: Request) {
 
     // The landing page's language is the default for the model's reply and for Meri's own sentences.
     const locale = await requestLocale();
+    // What Meri remembers, so the reply can ask about the traveller once and never again (U2); a read that fails asks nothing.
+    const rememberedPreferences = await tripPreferenceRepository.listByTripId(tripId)
+      .then((items) => items.map(({ label }) => label), () => undefined);
     const interpretation = await interpretWorkspaceConversation({
       message: body.message,
       tripState,
@@ -184,6 +188,7 @@ export async function POST(request: Request) {
       requestId,
       ...getRequestContext(),
       locale,
+      rememberedPreferences,
     });
     const patch = createTripStatePatchFromInterpretation(interpretation, tripState);
     let persistedTripState = patch
