@@ -155,7 +155,7 @@ export function createRedPandaCompanion({ stage, look, peek, video }: {
         abort.signal.addEventListener("abort", broken, { once: true });
       });
       const timeout = new Promise<never>((_, reject) => {
-        timer = window.setTimeout(() => reject(new Error("Optional companion decode timed out")), 20000);
+        timer = window.setTimeout(() => reject(new Error("Optional companion decode timed out")), 60000);
       });
       video.src = `${base}peek-clock.mp4`; video.preload = "auto"; video.load();
       await Promise.race([Promise.all([decodeImage(`${base}look.webp`), decodeImage(`${base}peek.webp`), media]), timeout]);

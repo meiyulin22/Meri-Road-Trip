@@ -157,7 +157,7 @@
 ### 对此前方案的修正
 
 - 首页大文本输入区被画成搜索条、最近旅程单卡轮播变为双卡、标志与标题比例改变，这些是未经认可的结构变化，不能只解释为生成图误差。首页多卡建议仍仅是候选，不进入本轮基准布局。
-- Workspace 应使用当前 `public/backgrounds/workspace-alpine-day.png`，首页使用 `public/backgrounds/home-v2-landscape.png`。第一轮重绘了背景，也增加了不属于当前页面的容器和内容。
+- Workspace 应使用当前 `public/backgrounds/workspace-alpine-day.webp`，首页使用 `public/backgrounds/home-v2-landscape.webp`。第一轮重绘了背景，也增加了不属于当前页面的容器和内容。
 - 当前地球是无地理含义的 SVG 线框半球，照片环由 Motion 驱动，不是 Three.js 地理球。没有必要为了采用 3D 先替换它；营地与半球可形成同一个装饰区域，避免概览、地球、营地三个大模块纵向堆叠。
 - 木质玩具、毛绒等质感容易与现有像素画分离。助手本轮优先建议“低多边形造型＋像素纹理”，保留绿帽、橙色小熊和户外装备的身份；风格仍待共同确认。
 - 生成图只负责视觉讨论，无法保证像素级一比一。严格布局验收应在后续实施时通过现有 HTML/CSS 和浏览器截图完成。

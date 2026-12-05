@@ -1007,9 +1007,9 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 
 | 文件地址 | 层/类别 | 做什么 |
 | --- | --- | --- |
-| [public/backgrounds/home-v2-landscape.png](../public/backgrounds/home-v2-landscape.png) | 展示资源 | 当前首页 landscape 背景，由 meri-app-shell.module.css 引用。 |
-| [public/backgrounds/meri-world-desktop.png](../public/backgrounds/meri-world-desktop.png) | 展示资源 | 当前 Journey 列表背景，由 trips.module.css 引用。 |
-| [public/backgrounds/workspace-alpine-day.png](../public/backgrounds/workspace-alpine-day.png) | 展示资源 | 当前 Workspace 背景、旅程缩略图和右侧封面共用的山景图。 |
+| [public/backgrounds/home-v2-landscape.webp](../public/backgrounds/home-v2-landscape.webp) | 展示资源 | 当前首页 landscape 背景，由 meri-app-shell.module.css 引用。 |
+| [public/backgrounds/meri-world-desktop.webp](../public/backgrounds/meri-world-desktop.webp) | 展示资源 | 当前 Journey 列表背景，由 trips.module.css 引用。 |
+| [public/backgrounds/workspace-alpine-day.webp](../public/backgrounds/workspace-alpine-day.webp) | 展示资源 | 当前 Workspace 背景、旅程缩略图和右侧封面共用的山景图。 |
 | [public/brand/meri-app-icon-1024.png](../public/brand/meri-app-icon-1024.png) | 展示资源 | layout/manifest 使用的应用安装图标。 |
 | [public/brand/meri-favicon.svg](../public/brand/meri-favicon.svg) | 展示资源 | layout 使用的网站 favicon。 |
 | [public/brand/meri-home-mountain.png](../public/brand/meri-home-mountain.png) | 展示资源 | 首页和 Workspace header 使用的山形品牌图。 |

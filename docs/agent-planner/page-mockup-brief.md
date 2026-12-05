@@ -17,7 +17,7 @@
 
 和现在的首页、Workspace 一致：
 - 背景暖米色 `#f4f1e8`，卡片接近白色 `#fffdfa`，正文深森林绿 `#17352c`，次要文字灰绿 `#5d6f68`，强调色赤陶橙 `#c95f3d`。
-- 页面边缘露出像素风的高山湖泊风景（同 `public/backgrounds/workspace-alpine-day.png`），像窗外的风景。
+- 页面边缘露出像素风的高山湖泊风景（同 `public/backgrounds/workspace-alpine-day.webp`），像窗外的风景。
 - 品牌标题用像素字体（Geist Pixel），正文用干净的无衬线字体。
 - 圆角卡片、细边框、很轻的阴影，安静、有纸质感，不要霓虹、渐变和科技蓝。
 - 小熊是 64px 像素风棕色小熊，戴绿色探险帽、背包，憨厚。

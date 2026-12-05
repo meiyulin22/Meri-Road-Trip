@@ -11,7 +11,7 @@
   inset: 0;
   background:
     linear-gradient(180deg, rgba(6, 14, 31, 0.28), rgba(4, 10, 23, 0.9)),
-    url("/backgrounds/meri-world-desktop.png") center / cover;
+    url("/backgrounds/meri-world-desktop.webp") center / cover;
   filter: saturate(70%);
   transform: scale(1.02);
 }
