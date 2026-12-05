@@ -9,7 +9,7 @@
   "cellHeight": 240,
   "atlasWidth": 4080,
   "atlasHeight": 4080,
-  "quality": 90,
+  "quality": 75, "alphaQuality": 60,
   "lossless": false,
   "files": [
     "frame_00001.png",

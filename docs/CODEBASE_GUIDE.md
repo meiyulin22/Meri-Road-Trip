@@ -1029,7 +1029,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [public/companion/home-v2-companion.png](../public/companion/home-v2-companion.png) | 展示资源 | 聊天头像和 Workspace Companion 使用的角色图。 |
 | [public/companion/red-panda/front.webp](../public/companion/red-panda/front.webp) | 展示资源 | 中立朝向静态降级图，与最终二维网格中心格一致。 |
 | [public/companion/red-panda/look.json](../public/companion/red-panda/look.json) | 展示资源 | 17×17 姿态图集的编译清单、240px 单元和眼部锚点。 |
-| [public/companion/red-panda/look.webp](../public/companion/red-panda/look.webp) | 展示资源 | 289 格透明小熊猫转头图集，4080×4080，119 原生格与170离线补帧格。 |
+| [public/companion/red-panda/look.webp](../public/companion/red-panda/look.webp) | 展示资源 | 289 格透明小熊猫转头图集，4080×4080，119 原生格与170离线补帧格；1.2241 起 webp q75、透明通道 q60（7.1 MB → 2.7 MB）。 |
 
 ### 6.17 设计和素材制作
 
@@ -1069,7 +1069,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/companion/red-panda-companion.test.ts](../src/components/companion/red-panda-companion.test.ts) | 测试 | 使用真实 oil-motion 控制器，验证衔接、回正、途中反向、暂停/恢复、动效偏好、冷加载与资源失败。 |
 | [src/components/companion/red-panda-peek-model.ts](../src/components/companion/red-panda-peek-model.ts) | 表现层 | 依据真实时钟、播放状态及 settled ID 判断安全停帧，拒绝取消后的中间帧交接。 |
 | [src/components/companion/red-panda-peek-model.test.ts](../src/components/companion/red-panda-peek-model.test.ts) | 测试 | 覆盖中间帧/终点判断与编译时钟帧数、hold 和 1 秒速率的一致性。 |
-| [public/companion/red-panda/peek.webp](../public/companion/red-panda/peek.webp) | 展示资源 | 已审核探头/收回的透明原生帧图集，103 格，2640×2400，爪子接触边整帧校正。 |
+| [public/companion/red-panda/peek.webp](../public/companion/red-panda/peek.webp) | 展示资源 | 已审核探头/收回的透明原生帧图集，103 格，2640×2400，爪子接触边整帧校正；1.2241 起 webp q75、透明通道 q60（1.3 MB → 0.5 MB）。 |
 | [public/companion/red-panda/peek.json](../public/companion/red-panda/peek.json) | 展示资源 | 探头图集编译尺寸、帧数与行列清单。 |
 | [public/companion/red-panda/peek-clock.mp4](../public/companion/red-panda/peek-clock.mp4) | 展示资源 | 与探头图集同帧数的隐形全关键帧视频时钟，原版播放器负责正放和反向。 |
 | [public/companion/red-panda/peek-timeline.json](../public/companion/red-panda/peek-timeline.json) | 展示资源 | 探头唯一运行时时间轴：实际 24fps/103 帧、状态 hold、约 1 秒播放速率与母版索引。 |

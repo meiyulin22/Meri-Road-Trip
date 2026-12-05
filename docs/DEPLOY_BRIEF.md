@@ -58,7 +58,11 @@ catalog) ships with the code.
    image), data on persistent storage, bound to localhost only. Development runs the same versions from Homebrew
    (see `docs/ARCHITECTURE.md` 8.1). Run migrations with `DATABASE_URL=… npm run db:migrate` as a user that may
    create extensions (migration 0014 creates `pg_trgm` and `vector`).
-   **Catalog:** the catalog data is private and never goes on the server as files. Where everything is (checked
+   **Catalog:** the catalog data is private: it never goes into the public repo, and it stays on the server only
+   while an import runs. merlin decided 2026-12-05 (the server cannot reach GitHub and has no SSH key from his
+   Mac) that uploading `data/cities`, `data/enrichment` and `data/samples` as a tarball, importing on the server
+   with `CATALOG_DIR` pointing at it, and deleting the files right after is fine; the tunnel below still works.
+   Where everything is (checked
    2026-11-27, private repo `meiyulin22/meri-catalog-cn` at `9a86a70`):
 
    | What | Where | On a new computer |

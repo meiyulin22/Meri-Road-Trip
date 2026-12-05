@@ -9,6 +9,6 @@
   "cellHeight": 240,
   "atlasWidth": 2640,
   "atlasHeight": 2400,
-  "quality": 90,
+  "quality": 75, "alphaQuality": 60,
   "lossless": false
 }
