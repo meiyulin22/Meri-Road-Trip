@@ -317,14 +317,13 @@ function DayOutfitBody({ outfit, day, art, locale }: {
   );
 }
 
-/** A day's outfit inside its card, loading the art once per page like the room. */
 /**
- * A day's outfit inside its card: one line of what to wear, closed at first so the day's stops stay
- * near the top (2026-11-27: the open room took half a screen); it opens to the red panda and the slots.
+ * A day's outfit inside its card: the red panda dressed for the day and the slots, open at first
+ * (2026-12-06, merlin: closed to one line it was too easy to miss); the header line closes it.
  */
 export function DayOutfitPanel({ outfit, locale }: { readonly outfit: DayOutfit; readonly locale: Locale }) {
   const text = copy[locale];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [art, setArt] = useState<OutfitManifest | null>(null);
   useEffect(() => {
     if (!open) return;
