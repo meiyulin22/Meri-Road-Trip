@@ -20,5 +20,5 @@ export default async function SampleTripPage({ params }: { readonly params: Prom
   const sample = await loadSampleTrip(slug, { samples: sampleTripRepository, plans: planRunRepository });
   if (!sample) notFound();
   const progress = sample.events.length > 0 ? sample.events.reduce(applyProgress, emptyProgress) : null;
-  return <SamplePlanPage version={sample.version} progress={progress} />;
+  return <SamplePlanPage slug={sample.slug} version={sample.version} progress={progress} />;
 }

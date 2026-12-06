@@ -92,3 +92,16 @@ export function savePlanPdf({ filename, base64 }: PlanPdfDownload): void {
     window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 }
+
+/** The file name the server gives, from its UTF-8 Content-Disposition, or a plain one. */
+export function downloadName(disposition: string | null, slug: string): string {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      // A malformed name falls back to the plain one.
+    }
+  }
+  return `Meri-${slug}.pdf`;
+}

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { PlanPdfStage } from "@/capabilities/planning/pdf-export/protocol";
 
-import { PlanPdfDownloadError, requestPlanPdf } from "./pdf-download";
+import { downloadName, PlanPdfDownloadError, requestPlanPdf } from "./pdf-download";
 
 const ndjson = { "Content-Type": "application/x-ndjson" };
 
@@ -59,4 +59,13 @@ test("a stream that ends before sending the PDF fails instead of saving an incom
     )),
     (error: unknown) => error instanceof PlanPdfDownloadError && error.code === "failed",
   );
+});
+
+test("a sample's download takes the server's UTF-8 file name", () => {
+  assert.equal(downloadName("attachment; filename=\"sample-a-v1.pdf\"; filename*=UTF-8''Meri-%E5%A4%A7%E7%90%86-v1.pdf", "a"), "Meri-大理-v1.pdf");
+});
+
+test("without a usable name a sample's download falls back to its slug", () => {
+  assert.equal(downloadName(null, "dali"), "Meri-dali.pdf");
+  assert.equal(downloadName("attachment; filename*=UTF-8''%E5%A4", "dali"), "Meri-dali.pdf");
 });

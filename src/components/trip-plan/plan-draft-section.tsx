@@ -3,7 +3,7 @@
 import { ArrowRight, BedDouble, Bus, CalendarCheck, Car, CheckCircle2, ChevronDown, Clock, ExternalLink, Footprints, Info, Lightbulb, LoaderCircle, MapPin, MoonStar, RotateCw, Route, Sparkles, Star, Sun, Sunrise, TriangleAlert, Utensils } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { type CSSProperties, Fragment, type ReactNode, useEffect, useMemo, useReducer, useState } from "react";
+import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { useLocale } from "@/components/i18n/locale-context";
 import { creditsHref } from "@/components/trip-workspace/destination-choices-card";
@@ -72,6 +72,11 @@ const copy = {
     preview: "Preview day",
     dayLabel: (day: number) => `Day ${day}`,
     stopCount: (count: number) => `${count} ${count === 1 ? "stop" : "stops"}`,
+    expand: "Open",
+    moduleOpen: "Have a look",
+    collapse: "Close",
+    nextDay: (day: number) => `Next: day ${day}`,
+    moreStops: (count: number) => `+${count}`,
     slots: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" } satisfies Record<DaySlot, string>,
     requested: "You chose this",
     facts: { location: "Location", opening: "Opening", reservation: "Booking", setting: "Setting", walking: "Walking", suggestedDuration: "Time to allow" } satisfies Record<SpotFact, string>,
@@ -159,6 +164,11 @@ const copy = {
     preview: "示范日",
     dayLabel: (day: number) => `第 ${day} 天`,
     stopCount: (count: number) => `${count} 个景点`,
+    expand: "展开",
+    moduleOpen: "看看",
+    collapse: "收起",
+    nextDay: (day: number) => `下一天：第 ${day} 天`,
+    moreStops: (count: number) => `+${count}`,
     slots: { morning: "上午", afternoon: "下午", evening: "晚上" } satisfies Record<DaySlot, string>,
     requested: "你点名的",
     facts: { location: "位置", opening: "开放", reservation: "预约", setting: "室内外", walking: "步行", suggestedDuration: "建议停留" } satisfies Record<SpotFact, string>,
@@ -733,7 +743,7 @@ function DraftDays({ response, text, locale, transport, gettingThere, onAddDates
                 <span>{text.cityDays(day.day, lastOfRun)}</span>
               </div>
               {/* The city's blocks, closed to one row of chips so its days follow at once (2026-11-27 re-layout). */}
-              <PlanModuleChips label={text.cityModules(day.city)} id={`plan-city-${day.day}`}
+              <PlanModuleChips label={text.cityModules(day.city)} id={`plan-city-${day.day}`} openLabel={text.moduleOpen} closeLabel={text.collapse}
                 openKey={cityBlock?.city === `${day.province}|${day.city}|${day.day}` ? cityBlock.key : null}
                 onOpenKeyChange={(key) => setCityBlock(key ? { city: `${day.province}|${day.city}|${day.day}`, key } : null)}
                 modules={cityModules({
@@ -741,7 +751,7 @@ function DraftDays({ response, text, locale, transport, gettingThere, onAddDates
                 food: (draft.food ?? []).filter(({ city, lastDay }) => city === day.city && lastDay >= day.day && lastDay <= lastOfRun),
                 tips: response.cities.find(({ province, city }) => province === day.province && city === day.city)?.tips ?? [],
                 access: response.cities.find(({ province, city }) => province === day.province && city === day.city)?.access ?? [],
-                city: day.city, text, locale, onShowHotel: showHotel,
+                city: day.city, cityPhoto: photos.get(day.day) ?? null, text, locale, onShowHotel: showHotel,
                 onShowRestaurant: (restaurant) => restaurant.place && showPlace({ name: restaurant.name, kind: "food", point: restaurant.place.point }),
               })} />
             </>
@@ -759,7 +769,14 @@ function DraftDays({ response, text, locale, transport, gettingThere, onAddDates
               setCityBlock({ city: `${day.province}|${day.city}|${cityStart}`, key: "stay" });
               window.setTimeout(() => document.getElementById(`plan-city-${cityStart}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
             }}
-            open={openDay === day.day} onOpen={() => setOpenDay(openDay === day.day ? null : day.day)} />
+            open={openDay === day.day} onOpen={() => setOpenDay(openDay === day.day ? null : day.day)}
+            nextDay={draft.days[index + 1]?.day ?? null}
+            onNext={(next) => {
+              setShownPlace(null);
+              setOpenDay(next);
+              // After the cards' open and close animations (0.32 s), as the weather strip does.
+              window.setTimeout(() => document.getElementById(`plan-day-${next}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 360);
+            }} />
           </Fragment>
           );
         })}
@@ -806,7 +823,10 @@ function ticketNoteOf(fit: TicketFit | undefined, nameOf: (spotId: string) => st
     (fit.relocated ?? []).map(({ spotId, day }) => ({ name: nameOf(spotId), day }))) || null;
 }
 
-function DraftDay({ day, cards, unverified, checks, arriving, transport = null, text, locale, preview, showTransferTag, open, onOpen, index, photo, outfit = null, transfer = null, tonight = null, onTonight, ticketNote = null }: {
+function DraftDay({ day, cards, unverified, checks, arriving, transport = null, text, locale, preview, showTransferTag, open, onOpen, index, photo, outfit = null, transfer = null, tonight = null, onTonight, ticketNote = null, nextDay = null, onNext }: {
+  /** The day after this one, for the 「下一天」 button at the foot of an open day (2026-12-06); null on the last. */
+  readonly nextDay?: number | null;
+  readonly onNext?: (day: number) => void;
   /** The day fitted to its tickets (C2): when the traveller arrives or leaves, and what moved or left. */
   readonly ticketNote?: string | null;
   /** Where this day's night is spent, opening the city's stays when pressed (2026-11-27). */
@@ -840,9 +860,31 @@ function DraftDay({ day, cards, unverified, checks, arriving, transport = null, 
   // The day's weather from its city's cards, and each outdoor stop's own where it matters (1.2117).
   const cityCards = [...cards.values()].filter(({ city }) => city === day.city);
   const weather = dayWeather(day, cityCards);
+  const stopCards = day.stops.map(({ spotId }) => ({ spotId, name: cards.get(spotId)?.name ?? spotId, photo: cards.get(spotId)?.catalog?.photo ?? null }));
+  // A closed day half-opens under a resting mouse (2026-12-06, merlin: a drawer pulled halfway): after a
+  // short wait, so a pointer passing down the list does not make every card jump; touch has no hover and
+  // keeps the 「展开」 button and the stop names.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | null>(null);
+  const stopPeekTimer = () => {
+    if (peekTimer.current !== null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+  };
+  useEffect(() => stopPeekTimer, []);
+  const startPeek = (event: PointerEvent<HTMLElement>) => {
+    if (open || reduce || event.pointerType !== "mouse") return;
+    stopPeekTimer();
+    peekTimer.current = window.setTimeout(() => setPeek(true), 250);
+  };
+  const endPeek = () => {
+    stopPeekTimer();
+    setPeek(false);
+  };
+  const peeking = peek && !open;
 
   return (
-    <motion.article id={`plan-day-${day.day}`} className={styles.dayCard} data-open={open} aria-labelledby={headingId}
+    <motion.article id={`plan-day-${day.day}`} className={styles.dayCard} data-open={open} data-peek={peeking} aria-labelledby={headingId}
+      onPointerEnter={startPeek} onPointerLeave={endPeek}
       initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: reduce ? 0 : index * 0.06, ease: [0.22, 1, 0.36, 1] }}>
       <button type="button" className={styles.dayHeader} aria-expanded={open} onClick={onOpen}>
@@ -861,6 +903,13 @@ function DraftDay({ day, cards, unverified, checks, arriving, transport = null, 
             ) : null}
           </span>
           <span className={styles.dayTitle} id={headingId}>{title || "—"}</span>
+          {/* A closed day names its stops under its theme, so it can be read without opening (2026-12-06). */}
+          {!open && day.theme && stopCards.length > 0 ? (
+            <span className={styles.dayStops}>
+              {stopCards.slice(0, 3).map(({ name }) => name).join(" · ")}
+              {stopCards.length > 3 ? ` ${text.moreStops(stopCards.length - 3)}` : ""}
+            </span>
+          ) : null}
         </span>
         <span className={styles.dayAside}>
           <DayWeatherBadge view={weather} locale={locale} />
@@ -870,9 +919,31 @@ function DraftDay({ day, cards, unverified, checks, arriving, transport = null, 
               <Image src={photo.url} alt="" fill sizes="56px" />
             </span>
           ) : null}
-          <ChevronDown aria-hidden="true" size={18} className={styles.dayChevron} />
+          <span className={styles.dayToggle}>
+            {open ? text.collapse : text.expand}
+            <ChevronDown aria-hidden="true" size={14} className={styles.dayChevron} />
+          </span>
         </span>
       </button>
+      <AnimatePresence initial={false}>
+        {peeking ? (
+          // A glimpse of the day, not its content: the open day says all of it, so this is hidden from readers.
+          <motion.div key="peek" className={styles.dayPeek} aria-hidden="true" onClick={onOpen}
+            initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+            <div className={styles.dayPeekStrip}>
+              {stopCards.slice(0, 4).map(({ spotId, name, photo: stopPhoto }) => (
+                <span key={spotId} className={styles.dayPeekTile}
+                  style={{ "--day-soft": dayColor(day.day).soft } as CSSProperties}
+                  title={stopPhoto ? `${name} · ${stopPhoto.author} · ${stopPhoto.license}` : name}>
+                  {stopPhoto ? <Image src={stopPhoto.url} alt="" fill sizes="160px" /> : null}
+                  <span>{name}</span>
+                </span>
+              ))}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       <AnimatePresence initial={false}>
         {open ? (
           <motion.div key="body" className={styles.dayBody}
@@ -947,6 +1018,12 @@ function DraftDay({ day, cards, unverified, checks, arriving, transport = null, 
                 );
               })}
             </div>
+            {/* The way on without scrolling back up for the next card (2026-12-06). */}
+            {nextDay !== null && onNext ? (
+              <button type="button" className={styles.dayNext} onClick={() => onNext(nextDay)}>
+                {text.nextDay(nextDay)}<ArrowRight aria-hidden="true" size={14} />
+              </button>
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -1104,7 +1181,9 @@ function RouteStrip({ route, text }: {
  * A city's blocks for its chip row: where to stay, what to eat and Meri's tips, each with a one-line
  * summary; a block with nothing to show is left out, as its card would show nothing.
  */
-function cityModules({ stays, food, tips, access, city, text, locale, onShowHotel, onShowRestaurant }: {
+function cityModules({ stays, food, tips, access, city, cityPhoto, text, locale, onShowHotel, onShowRestaurant }: {
+  /** The city's first day photo, for the stay card when no hotel has one (2026-12-06). */
+  readonly cityPhoto: PlaceImage | null;
   readonly stays: readonly CityStay[];
   readonly food: readonly CityFood[];
   readonly tips: readonly CityTip[];
@@ -1124,6 +1203,7 @@ function cityModules({ stays, food, tips, access, city, text, locale, onShowHote
       summary: stays.length > 1 ? text.modules.staySegments(stays.length, stays.map((one) => stayPlace(one)).join(locale === "zh" ? "、" : ", "))
         : stay.status === "found" ? text.modules.stayFound(stays.reduce((sum, { nights }) => sum + nights, 0), stayPlace(stay))
           : stay.status === "none" ? text.modules.stayNone : text.modules.stayUnavailable,
+      preview: stayPreview(stays, cityPhoto, locale),
       content: stays.map((one) => <PlanStayCard key={`${one.city}-${one.firstDay}`} stay={one} locale={locale} onShowOnMap={onShowHotel} />),
     });
   }
@@ -1133,6 +1213,7 @@ function cityModules({ stays, food, tips, access, city, text, locale, onShowHote
       key: "food", icon: <Utensils size={15} />, label: text.modules.food,
       summary: text.modules.foodSummary(found.reduce((sum, one) => sum + one.dishes.length, 0),
         found.reduce((sum, one) => sum + one.restaurants.length + one.mentioned.length, 0)),
+      preview: foodPreview(found, locale),
       content: found.map((one) => <PlanFoodCard key={`${one.city}-${one.lastDay}`} food={one} locale={locale} onShowOnMap={onShowRestaurant} />),
     });
   }
@@ -1141,10 +1222,38 @@ function cityModules({ stays, food, tips, access, city, text, locale, onShowHote
       key: "tips", icon: <Lightbulb size={15} />, label: text.modules.tips,
       summary: [tips.length ? text.modules.tipCount(tips.length) : null, access.length ? text.modules.accessCount(access.length) : null]
         .filter(Boolean).join(" · "),
+      preview: { image: null, teaser: tips[0] ? `${tips[0].name}${locale === "zh" ? "：" : ": "}${tips[0].advice}` : access[0] ? `${access[0].from} → ${access[0].to}${access[0].modes.length ? ` · ${access[0].modes.join(" / ")}` : ""}` : "" },
       content: <PlanTipsCard city={city} tips={tips} access={access} locale={locale} />,
     });
   }
   return modules;
+}
+
+/** A stay block's preview card: the hotel the plan leads with, its photo and its reference rate. */
+function stayPreview(stays: readonly CityStay[], cityPhoto: PlaceImage | null, locale: Locale): PlanModule["preview"] {
+  const city = cityPhoto ? { url: cityPhoto.url, credit: cityPhoto.credit ?? null } : null;
+  const found = stays.find((one): one is Extract<CityStay, { status: "found" }> => one.status === "found");
+  const pick = found ? found.recommended ?? found.tiers.find(({ tier }) => tier === "comfort") ?? found.tiers[0] ?? null : null;
+  if (!pick) return { image: city, teaser: "" };
+  const { hotel, detail } = pick;
+  const url = hotel.image ?? detail?.images[0] ?? null;
+  const price = hotel.pricePerNight
+    ? locale === "zh" ? `约 ¥${Math.round(hotel.pricePerNight.amount)} 起/晚` : `from about ¥${Math.round(hotel.pricePerNight.amount)} a night`
+    : null;
+  return { image: url ? { url, credit: null } : city, teaser: [hotel.name, price].filter(Boolean).join(" · ") };
+}
+
+/** A food block's preview card: a dish photo from the catalog where one has it, and the dishes by name. */
+function foodPreview(found: readonly Extract<CityFood, { status: "found" }>[], locale: Locale): PlanModule["preview"] {
+  const dishes = found.flatMap(({ dishes: list }) => list);
+  const pictured = dishes.find((dish) => dish.evidence === null && dish.photo);
+  const photo = pictured && pictured.evidence === null ? pictured.photo ?? null : null;
+  const names = dishes.slice(0, 4).map(({ name }) => name);
+  const places = found.flatMap(({ restaurants }) => restaurants).slice(0, 1).map(({ name }) => name);
+  return {
+    image: photo ? { url: photo.url, credit: `${photo.author} · ${photo.license}` } : null,
+    teaser: [names.join(locale === "zh" ? " · " : ", "), ...places].filter(Boolean).join(locale === "zh" ? "；" : "; "),
+  };
 }
 
 /** Where a stay is, in a word: the guides' area when it was searched there, else the stop or city. */

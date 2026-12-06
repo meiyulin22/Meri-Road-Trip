@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 import { guestIdCookieName } from "@/platform/identity/guest-identity";
 
 import type { RenderPlanPdf } from "./plan-pdf";
+import type { PlanPdfStage } from "./protocol";
 
 function printOrigin(): string {
   // The browser carries the owner cookie. Its destination is server configuration,
@@ -41,7 +42,22 @@ function pdfFilename(title: string, version: number, stale: boolean): string {
   return `Meri-${name ? `${name}-` : ""}v${version}${stale ? "-outdated" : ""}.pdf`;
 }
 
-export const renderPlanPdf: RenderPlanPdf = async ({ tripId, guestId, signal, reportStage }) => {
+type PrintedPdf = Awaited<ReturnType<RenderPlanPdf>>;
+
+/** A saved plan's own print page, opened with its owner's cookie. */
+export const renderPlanPdf: RenderPlanPdf = ({ tripId, guestId, signal, reportStage }) =>
+  printPdfAt({ path: `/trips/${tripId}/plan/print`, guestId, signal, reportStage });
+
+/**
+ * Print one of Meri's print pages to a PDF: with a guest's cookie for a saved plan, without one for a
+ * sample trip (2026-12-06), whose print page is open to every visitor.
+ */
+export async function printPdfAt({ path, guestId, signal, reportStage }: {
+  readonly path: `/${string}`;
+  readonly guestId: string | null;
+  readonly signal: AbortSignal;
+  readonly reportStage: (stage: PlanPdfStage) => void;
+}): Promise<PrintedPdf> {
   const origin = printOrigin();
   reportStage("opening");
   const { chromium } = await import("playwright");
@@ -56,7 +72,7 @@ export const renderPlanPdf: RenderPlanPdf = async ({ tripId, guestId, signal, re
     signal.throwIfAborted();
     const context = await browser.newContext({ serviceWorkers: "block" });
     try {
-      await context.addCookies([{ name: guestIdCookieName, value: guestId, url: origin, httpOnly: true, sameSite: "Lax" }]);
+      if (guestId) await context.addCookies([{ name: guestIdCookieName, value: guestId, url: origin, httpOnly: true, sameSite: "Lax" }]);
       // All print assets are local or served by Next's allowlisted image optimizer.
       await context.route("**/*", (route) => {
         const request = route.request();
@@ -72,7 +88,7 @@ export const renderPlanPdf: RenderPlanPdf = async ({ tripId, guestId, signal, re
       const page = await context.newPage();
       await page.emulateMedia({ media: "print" });
       reportStage("reading");
-      const url = `${origin}/trips/${tripId}/plan/print`;
+      const url = `${origin}${path}`;
       const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
       if (response?.status() === 404) return { type: "error", code: "not_found" };
       if (!response?.ok() || page.url() !== url) throw new Error("The print page could not be opened");
@@ -109,4 +125,4 @@ export const renderPlanPdf: RenderPlanPdf = async ({ tripId, guestId, signal, re
     signal.removeEventListener("abort", cancel);
     await closeBrowser();
   }
-};
+}

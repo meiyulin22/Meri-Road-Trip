@@ -1,18 +1,57 @@
-/* A city's blocks as chips (2026-11-27 re-layout): small and in one row, so the days come right after. */
-.modules { display: grid; gap: 10px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px;
-  border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; color: var(--ink);
-  font-size: 13px; cursor: pointer;
+/*
+ * A city's blocks as preview cards (2026-12-06, after the 2026-11-27 chips were too easy to miss): a photo
+ * or a tinted panel, the summary and a teaser; the row scrolls sideways where the cards do not fit.
+ */
+.modules { display: grid; gap: 10px; min-width: 0; }
+.cards {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px;
+  overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; scrollbar-width: thin;
 }
-.chip:hover { border-color: rgba(79, 131, 107, .45); }
-.chip[aria-expanded="true"] { border-color: var(--green); background: #f3f8f4; }
-.chip:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.card {
+  display: grid; grid-template-rows: 92px auto; min-width: 0; padding: 0; overflow: hidden; scroll-snap-align: start;
+  border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; color: var(--ink);
+  text-align: left; cursor: pointer;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease, border-color .3s ease;
+}
+@media (hover: hover) {
+  .card:hover { transform: translateY(-2px); border-color: rgba(79, 131, 107, .45); box-shadow: 0 8px 20px rgba(42, 67, 67, .08); }
+  .card:hover .media img { transform: scale(1.04); }
+}
+.card[aria-expanded="true"] { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
+.card:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.media { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--green-soft); }
+.card[data-module="food"] .media { background: #f6e7d6; }
+.card[data-module="tips"] .media { background: #f3ecd2; }
+.media img { object-fit: cover; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.mediaIcon { display: inline-flex; color: var(--green); opacity: .7; }
+.mediaIcon svg { width: 34px; height: 34px; }
+.card[data-module="food"] .mediaIcon { color: #b26a2d; }
+.card[data-module="tips"] .mediaIcon { color: #a8862a; }
+.credit {
+  position: absolute; right: 6px; bottom: 5px; max-width: calc(100% - 12px); padding: 1px 6px; overflow: hidden;
+  border-radius: 6px; background: rgba(20, 30, 28, .5); color: #fff; font-size: 10px; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.body { display: grid; align-content: start; gap: 4px; padding: 10px 12px 12px; min-width: 0; }
+.title { display: inline-flex; align-items: center; gap: 6px; }
 .icon { display: inline-flex; color: var(--green); }
-.label { font-weight: 650; }
+.label { font-size: 14px; font-weight: 650; }
 .summary { color: var(--muted); font-size: 12px; }
-.chevron { color: var(--soft); transition: transform .2s ease; }
-.chip[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.teaser {
+  display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 12px; line-height: 1.45;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.more { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; color: var(--green); font-size: 12px; font-weight: 600; }
+.chevron { transition: transform .2s ease; }
+.card[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .content { display: grid; gap: 10px; }
-@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+
+@media (max-width: 640px) {
+  .cards { grid-auto-columns: 72%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .media img, .chevron { transition: none; }
+  .card:hover { transform: none; }
+  .card:hover .media img { transform: none; }
+}

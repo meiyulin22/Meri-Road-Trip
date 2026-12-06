@@ -108,6 +108,9 @@ catalog) ships with the code.
 - The print browser opens `http://127.0.0.1:${PORT:-3000}`. Set `MERI_PDF_PRINT_ORIGIN` to the app's internal
   HTTP origin if it differs. The PDF route streams NDJSON with `X-Accel-Buffering: no` and a 60-second export
   deadline. A PDF export needs no PDF volume and does not use the planning provider keys.
+- Sample trips export too (2026-12-06): `GET /api/samples/<slug>/pdf` prints `/samples/<slug>/print` once per plan
+  version and keeps it in `.cache/sample-pdf/`; later downloads read the file. Clicking each sample's 「导出 PDF」
+  once after a deploy prints them ahead of visitors.
 - Smoke-test a saved Chinese plan with the service account. Check the font, page breaks, contents links and
   download through the reverse proxy. This check reads a saved plan and spends no model quota.
 

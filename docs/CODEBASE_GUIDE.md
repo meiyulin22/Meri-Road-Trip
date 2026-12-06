@@ -254,6 +254,8 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/app/photo-credits/photo-credits.module.css](../src/app/photo-credits/photo-credits.module.css) | 页面/框架入口 | 介绍页示例照片署名页的排版、可聚焦链接及窄屏单列样式。 |
 | [src/app/trips/[id]/error.tsx](../src/app/trips/%5Bid%5D/error.tsx) | 页面/框架入口 | Workspace 页面错误边界，按访客语言提供失败提示和重试入口。 |
 | [src/app/trips/[id]/plan/page.tsx](../src/app/trips/%5Bid%5D/plan/page.tsx) | 页面/框架入口 | 真实计划页，服务端先核对旅程归属，再挂载交接页面。；2026-11-21：把这趟旅程最近一次运行的交接快照传给页面，没有标签页快照时也能打开计划 |
+| [src/app/samples/[slug]/print/page.tsx](../src/app/samples/%5Bslug%5D/print/page.tsx) | 页面/框架入口 | 2026-12-06：示范行程的打印页，和计划导出同一本手册，语言取生成那次运行的语言；不需要 cookie，不收录。 |
+| [src/app/api/samples/[slug]/pdf/route.ts](../src/app/api/samples/%5Bslug%5D/pdf/route.ts) | API 入口 | 2026-12-06：`GET` 示范 PDF，第一次用 Chromium 打印并存文件，之后直接返回文件。 |
 | [src/app/samples/[slug]/page.tsx](../src/app/samples/%5Bslug%5D/page.tsx) | 页面/框架入口 | C1 示范行程：不需要 cookie，按地址读最新计划版本和生成它的运行事件，在服务器上重放成进度视图，交给只读页面；不会开始运行。 |
 | [src/app/trips/[id]/plan/print/page.tsx](../src/app/trips/%5Bid%5D/plan/print/page.tsx) | 页面/框架入口 | PDF 打印页，核对旅程归属，从最新完整的计划版本渲染只读手册。 |
 | [src/app/api/trips/[id]/plan/dates/route.ts](../src/app/api/trips/%5Bid%5D/plan/dates/route.ts) | 接口入口 | 2026-11-21 `POST` 补填日期，按 MERI_TIMEZONE 算今天 |
@@ -367,8 +369,9 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | --- | --- | --- |
 | [src/components/trip-plan/pdf-export/export-button.tsx](../src/components/trip-plan/pdf-export/export-button.tsx) | 表现层 | 行程安排标题、导出按钮、禁用原因、版本和过期提示、进度与重试。 |
 | [src/components/trip-plan/pdf-export/export-button.module.css](../src/components/trip-plan/pdf-export/export-button.module.css) | 样式 | 响应式标题和按钮、禁用提示、版本标签和进度条。 |
-| [src/components/trip-plan/pdf-export/pdf-download.ts](../src/components/trip-plan/pdf-export/pdf-download.ts) | 表现层 | 读取 PDF 导出 NDJSON，解码并下载文件。 |
-| [src/components/trip-plan/pdf-export/pdf-download.test.ts](../src/components/trip-plan/pdf-export/pdf-download.test.ts) | 测试 | 验证分块 NDJSON、中文文件名，以及请求与流结束错误。 |
+| [src/components/trip-plan/pdf-export/pdf-download.ts](../src/components/trip-plan/pdf-export/pdf-download.ts) | 表现层 | 读取 PDF 导出 NDJSON，解码并下载文件；从 Content-Disposition 取示范 PDF 的中文文件名。 |
+| [src/components/trip-plan/pdf-export/pdf-download.test.ts](../src/components/trip-plan/pdf-export/pdf-download.test.ts) | 测试 | 验证分块 NDJSON、中文文件名，以及请求与流结束错误；示范 PDF 文件名的解析和退回。 |
+| [src/components/trip-plan/pdf-export/sample-export-button.tsx](../src/components/trip-plan/pdf-export/sample-export-button.tsx) | 表现层 | 2026-12-06：示范页「行程安排」标题和「导出 PDF」按钮，等待、完成和失败提示。 |
 | [src/components/trip-plan/pdf-export/print/handbook.tsx](../src/components/trip-plan/pdf-export/print/handbook.tsx) | 表现层 | A4 手册封面、路线总览、目录、交通、打包清单和来源。 |
 | [src/components/trip-plan/pdf-export/print/handbook.module.css](../src/components/trip-plan/pdf-export/print/handbook.module.css) | 样式 | A4 纸张、页码、分页、字号及手册的打印配色。 |
 | [src/components/trip-plan/pdf-export/print/handbook-day.tsx](../src/components/trip-plan/pdf-export/print/handbook-day.tsx) | 表现层 | 每日天气、穿搭、分时段景点、营业与预约、路段。 |
@@ -391,8 +394,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/trip-plan/plan-food-card.tsx](../src/components/trip-plan/plan-food-card.tsx) | 表现层 | 1.2117 吃什么：每座城最后一天后面、住宿卡下面的「吃什么」卡：特色菜（介绍和出处）、推荐餐厅（招牌、地址、距离、复制店名、在地图上看、出处）、文章里提到的（地址待查、出处）；一行声明J3：去掉了菜时卡片底部写「已按你的饮食偏好去掉了 N 道菜」。 |
 | [src/components/trip-plan/plan-tips-card.tsx](../src/components/trip-plan/plan-tips-card.tsx) | 表现层 | RAG 第 5 步：城市分组头部的「Meri 的提示」卡，先整城提示，再淡一些的「当地节庆」（照原话写时间），卡底说明不是实时信息。 |
 | [src/components/trip-plan/plan-tips-card.module.css](../src/components/trip-plan/plan-tips-card.module.css) | 样式 | 提示卡样式，和吃什么卡同一套外观。 |
-| [src/components/trip-plan/plan-module-chips.tsx](../src/components/trip-plan/plan-module-chips.tsx) | 表现层 | 2026-11-27 布局：一排小块，每块一行摘要，点开在下面显示它的卡，同一时间只开一块；城市的住、吃、提示用它。 |
-| [src/components/trip-plan/plan-module-chips.module.css](../src/components/trip-plan/plan-module-chips.module.css) | 样式 | 小块的样式。 |
+| [src/components/trip-plan/plan-module-chips.tsx](../src/components/trip-plan/plan-module-chips.tsx) | 表现层 | 城市的住、吃、提示：2026-12-06 起是一排预览卡（照片或浅色图标底、摘要、一两行预告、「看看」），放不下时横向滑动，点开在下面显示它的卡，同一时间只开一块。 |
+| [src/components/trip-plan/plan-module-chips.module.css](../src/components/trip-plan/plan-module-chips.module.css) | 样式 | 预览卡、横向滑动、悬停浮起和照片署名角标。 |
 | [src/components/trip-plan/plan-food-card.module.css](../src/components/trip-plan/plan-food-card.module.css) | 表现层样式 | 吃什么卡：特色菜网格、餐厅列表，没核实地址的用虚线框 |
 | [src/components/trip-plan/catalog-photo-figure.tsx](../src/components/trip-plan/catalog-photo-figure.tsx) | 表现层 | 目录景点卡和菜卡上的小图（B1，1.2223）和署名：「作者 · 许可证」，作者链到 Commons 文件页，许可证链到许可证。 |
 | [src/components/trip-plan/catalog-photo-figure.module.css](../src/components/trip-plan/catalog-photo-figure.module.css) | 表现层样式 | 小图宽度（景点 112px、菜 80px，窄屏更小）、4:3 裁切、圆角和署名字号。 |
@@ -666,7 +669,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | 文件地址 | 层/类别 | 做什么 |
 | --- | --- | --- |
 | [src/capabilities/planning/pdf-export/plan-pdf.ts](../src/capabilities/planning/pdf-export/plan-pdf.ts) | 应用层 | 核对旅程归属、读取打印快照和语言、判断过期、限制排队和生成耗时、输出进度流。 |
-| [src/capabilities/planning/pdf-export/chromium.ts](../src/capabilities/planning/pdf-export/chromium.ts) | 适配器 | 启动无头 Chromium，携带访客 cookie 打开内部打印页，等待图片字体，在内存生成 PDF 并关闭浏览器。 |
+| [src/capabilities/planning/pdf-export/chromium.ts](../src/capabilities/planning/pdf-export/chromium.ts) | 适配器 | 启动无头 Chromium，打开内部打印页（计划带访客 cookie，示范不带），等待图片字体，在内存生成 PDF 并关闭浏览器。 |
 | [src/capabilities/planning/pdf-export/protocol.ts](../src/capabilities/planning/pdf-export/protocol.ts) | 契约 | 客户端和服务端共用的导出阶段、文件及错误事件。 |
 | [src/capabilities/planning/pdf-export/plan-pdf.test.ts](../src/capabilities/planning/pdf-export/plan-pdf.test.ts) | 测试 | 用替身渲染器覆盖快照、归属、NDJSON、排队、限额、取消和超时。 |
 | [src/capabilities/planning/journey-lock.ts](../src/capabilities/planning/journey-lock.ts) | 应用层 | 2026-11-21 旅程锁：有过 Generate plan 运行的旅程，Workspace 的写接口返回 409 `journey_locked`（非本人或未登录照旧走原逻辑，不透露有没有计划）；计划页的写入不受影响 |
@@ -688,6 +691,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/capabilities/planning/plan-run-service.ts](../src/capabilities/planning/plan-run-service.ts) | 应用层 | 在后台运行 plan-generation 工作流：同一份交接复用运行、等待中的运行或已保存的计划；把 Mastra 事件流转成进度事件、编号、立即推给页面并依次写库；运行暂停时标为 suspended；回答时认领、把答案存成偏好、用 resumeStream 从快照恢复并接着编号；8 分钟兜底时限（每段分别计时）；结束时记状态、错误码、用量和不含等待的用时；服务器重启留下的运行标为中断。1.2018：自写的答案先经 `labelAnswer`，原话存成偏好，要放弃的城市随恢复数据交给路线。；第 2 步：新开规划前查站点上限（总开关、Kimi 当天的钱、当天已新建的规划数），被拒回 `limited`；跑到一半 Kimi 被拒时错误码写 `daily_quota` / `paid_calls_paused`；第 3 步：按访客（数据库，失败不算）和按 IP（内存 24 小时，失败退回）的规划次数，被拒回 `guest_runs` / `address_runs`；W1（1.2230）：运行还在核实时收到的交通回答先存在内存（`heldAnswers`），暂停时直接接着跑、不进 suspended；同一个问题只收一次答案（`answeredQuestions`）；P1：新运行记 `plannerMode`，按它选工作流；plan-execute 的回答从 `plan-execute` 步骤恢复 |
 | [src/capabilities/planning/plan-run-service-instance.ts](../src/capabilities/planning/plan-run-service-instance.ts) | 装配 | 用 Postgres 的运行和偏好 repository、Mastra 注册的工作流组装 PlanRunService（第一次运行时才加载 Agent）。；第 2 步接上每天规划数和 Kimi 的拒绝判断；第 3 步接上访客和 IP 的规划次数；P1：读 `PLANNER_MODE`，不认识的值警告并用 workflow |
 | [src/capabilities/planning/plan-run-repository-instance.ts](../src/capabilities/planning/plan-run-repository-instance.ts) | 装配 | 计划运行 repository 的 Postgres 实例。 |
+| [src/capabilities/samples/sample-pdf.ts](../src/capabilities/samples/sample-pdf.ts) | 应用层 | 2026-12-06：示范 PDF，每个计划版本只打印一次并存成 `.cache/sample-pdf/` 下的文件，同时的请求共用一次打印，失败不存。 |
+| [src/capabilities/samples/sample-pdf.test.ts](../src/capabilities/samples/sample-pdf.test.ts) | 测试 | 只打印一次、并发共用、找不到不打印、失败后重试、文件名。 |
 | [src/capabilities/samples/sample-trips.ts](../src/capabilities/samples/sample-trips.ts) | 应用层 | C1：示范卡片（按顺序，只要有计划的，标题和日期取计划生成时的行程，封面取第一天的照片）和示范页数据（最新版本加那次运行的全部事件）；地址格式不对或没有计划时找不到。 |
 | [src/capabilities/samples/sample-trips.test.ts](../src/capabilities/samples/sample-trips.test.ts) | 测试 | 卡片顺序、跳过没计划的示范、封面；示范页读版本和事件，未知或不合格的地址找不到。 |
 | [src/capabilities/samples/sample-trip-repository-instance.ts](../src/capabilities/samples/sample-trip-repository-instance.ts) | 装配 | Postgres 的示范行程 repository。 |

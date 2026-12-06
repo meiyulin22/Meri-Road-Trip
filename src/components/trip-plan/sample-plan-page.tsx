@@ -9,6 +9,7 @@ import preferenceStyles from "@/components/preferences/preference-memory.module.
 import type { PlanVersion } from "@/domain/plan/plan-run";
 import { parseExactDays } from "@/domain/trip-state/trip-dates";
 
+import { SamplePdfExportHeading } from "./pdf-export/sample-export-button";
 import { ReadOnlyPlan } from "./plan-draft-section";
 import { PlanFacts } from "./plan-handoff-page";
 import handoffStyles from "./plan-handoff-page.module.css";
@@ -40,7 +41,11 @@ const copy = {
  * A sample trip (C1): a real saved plan, read-only, for every visitor. The facts and preferences it
  * was made from, the run's log folded under its header, then the plan itself.
  */
-export function SamplePlanPage({ version, progress }: { readonly version: PlanVersion; readonly progress: ProgressView | null }) {
+export function SamplePlanPage({ slug, version, progress }: {
+  readonly slug: string;
+  readonly version: PlanVersion;
+  readonly progress: ProgressView | null;
+}) {
   const locale = useLocale();
   const words = useMessages();
   const text = copy[locale];
@@ -78,7 +83,7 @@ export function SamplePlanPage({ version, progress }: { readonly version: PlanVe
           </section>
           <div className={handoffStyles.itinerary}>
             <section className={handoffStyles.itineraryHeading} aria-labelledby="plan-itinerary-heading">
-              <h2 id="plan-itinerary-heading">{text.itinerary}</h2>
+              <SamplePdfExportHeading title={text.itinerary} slug={slug} locale={locale} />
               <ReadOnlyPlan plan={version.plan} progress={progress}
                 transport={state.transportPreference.state === "known" ? state.transportPreference.value : null} />
             </section>
