@@ -4,7 +4,7 @@ import type { CityFood, FoodEvidence, Restaurant } from "@/domain/plan/food";
 import type { RouteCity } from "@/domain/plan/plan-draft";
 import type { CityStay, StayPick } from "@/domain/plan/stays";
 
-import { HotelPhoto, sourceLink } from "./handbook-photos";
+import { sourceLink } from "./handbook-photos";
 import styles from "./handbook.module.css";
 
 const copy = {
@@ -83,7 +83,6 @@ function Hotel({ pick, label, stay, locale, reason }: {
   const rate = price ? `${price.currency === "CNY" ? "¥" : `${price.currency} `}${price.amount}` : null;
   return (
     <li className={styles.cityEntry}>
-      <HotelPhoto urls={[hotel.image, ...(detail?.images ?? [])]} />
       <h4><span className={styles.tier}>{label}</span> {hotel.name}</h4>
       <p>{hotel.star === null ? null : `${text.star(hotel.star)} · `}{rate ? text.price(rate) : text.noPrice}</p>
       {reason ? <p>{reason}</p> : null}
@@ -180,7 +179,7 @@ export function HandbookCity({ city, stays, food, tips = [], access = [], locale
   const staysHere = stays.filter((stay) => stay.city === city.city && stay.province === city.province);
   const foodHere = food.filter((result) => result.city === city.city && result.province === city.province);
   return (
-    <section className={styles.page}>
+    <section className={styles.city}>
       <header className={styles.sectionHead}>
         <p className={styles.kicker}>{text.city} · {city.province}</p>
         <h2>{city.city}</h2>

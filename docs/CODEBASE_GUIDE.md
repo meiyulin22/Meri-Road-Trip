@@ -372,11 +372,11 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/trip-plan/pdf-export/pdf-download.ts](../src/components/trip-plan/pdf-export/pdf-download.ts) | 表现层 | 读取 PDF 导出 NDJSON，解码并下载文件；从 Content-Disposition 取示范 PDF 的中文文件名。 |
 | [src/components/trip-plan/pdf-export/pdf-download.test.ts](../src/components/trip-plan/pdf-export/pdf-download.test.ts) | 测试 | 验证分块 NDJSON、中文文件名，以及请求与流结束错误；示范 PDF 文件名的解析和退回。 |
 | [src/components/trip-plan/pdf-export/sample-export-button.tsx](../src/components/trip-plan/pdf-export/sample-export-button.tsx) | 表现层 | 2026-12-06：示范页「行程安排」标题和「导出 PDF」按钮，等待、完成和失败提示。 |
-| [src/components/trip-plan/pdf-export/print/handbook.tsx](../src/components/trip-plan/pdf-export/print/handbook.tsx) | 表现层 | A4 手册封面、路线总览、目录、交通、打包清单和来源。 |
-| [src/components/trip-plan/pdf-export/print/handbook.module.css](../src/components/trip-plan/pdf-export/print/handbook.module.css) | 样式 | A4 纸张、页码、分页、字号及手册的打印配色。 |
-| [src/components/trip-plan/pdf-export/print/handbook-day.tsx](../src/components/trip-plan/pdf-export/print/handbook-day.tsx) | 表现层 | 每日天气、穿搭、分时段景点、营业与预约、路段。 |
-| [src/components/trip-plan/pdf-export/print/handbook-city.tsx](../src/components/trip-plan/pdf-export/print/handbook-city.tsx) | 表现层 | 城市住宿、参考价格、特色菜和餐厅核实状态。 |
-| [src/components/trip-plan/pdf-export/print/handbook-photos.tsx](../src/components/trip-plan/pdf-export/print/handbook-photos.tsx) | 表现层 | 现有照片的打印尺寸、来源与署名。 |
+| [src/components/trip-plan/pdf-export/print/handbook.tsx](../src/components/trip-plan/pdf-export/print/handbook.tsx) | 表现层 | A4 手册：封面（第一天的照片，没有时画的小熊猫）、路线总览、目录，然后每天和各城接着排，交通、打包清单和来源。 |
+| [src/components/trip-plan/pdf-export/print/handbook.module.css](../src/components/trip-plan/pdf-export/print/handbook.module.css) | 样式 | A4 纸张、页码、只在大段之间分页、景点不拆开、字号及手册的打印配色。 |
+| [src/components/trip-plan/pdf-export/print/handbook-day.tsx](../src/components/trip-plan/pdf-export/print/handbook-day.tsx) | 表现层 | 每天：主题做标题、天气、一行穿搭、分时段景点（目录小图、介绍）、营业与预约、路段。 |
+| [src/components/trip-plan/pdf-export/print/handbook-city.tsx](../src/components/trip-plan/pdf-export/print/handbook-city.tsx) | 表现层 | 城市住宿（只有文字，不放酒店图）、参考价格、特色菜和餐厅核实状态。 |
+| [src/components/trip-plan/pdf-export/print/handbook-photos.tsx](../src/components/trip-plan/pdf-export/print/handbook-photos.tsx) | 表现层 | 照片署名查找、封面和每天的照片、目录景点小图，都带来源与许可证。 |
 | [src/components/trip-plan/plan-handoff-page.tsx](../src/components/trip-plan/plan-handoff-page.tsx) | 表现层 | 真实计划页，展示快照里的旅程事实，挂「Meri 记得」和行程区块（回答计划的问题后让「Meri 记得」重新读取），没有交接时提示回旅程；1.2107 起补填出发地后换成服务器给的新交接并存回本标签页。；2026-11-21：左上角改为「回到主页」；没有标签页快照时用服务端的快照；C1：导出 `PlanFacts` 给示范页用 |
 | [src/components/trip-plan/sample-plan-page.tsx](../src/components/trip-plan/sample-plan-page.tsx) | 表现层 | C1 示范页：「示范行程」、生成日期和只读说明、行程信息、旅行者的偏好（只读）、折叠的「查看过程」和只读计划。 |
 | [src/components/trip-plan/plan-handoff-page.module.css](../src/components/trip-plan/plan-handoff-page.module.css) | 样式 | 真实计划页的事实、偏好和行程区块布局。 |

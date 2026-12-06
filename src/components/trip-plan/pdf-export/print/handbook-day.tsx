@@ -11,13 +11,13 @@ import { outfitNotes, slotEntries } from "../../plan-outfit-view";
 import { transferEnds, transferLabel } from "../../plan-transfer-text";
 import { DayWeatherLine, StopWeatherLine } from "../../plan-weather";
 import { dayWeather, stopWeather } from "../../plan-weather-view";
-import { DayPhoto, sourceLink } from "./handbook-photos";
+import { DayPhoto, sourceLink, StopPhoto } from "./handbook-photos";
 import styles from "./handbook.module.css";
 
 const copy = {
   zh: {
     day: (day: number) => `第 ${day} 天`,
-    outfit: "今日穿搭",
+    outfit: "今天穿",
     unavailable: "这一天没有已保存的穿搭建议。",
     emptyDay: "这一天尚未安排景点。",
     slots: { morning: "上午", afternoon: "下午", evening: "晚上" },
@@ -37,7 +37,7 @@ const copy = {
   },
   en: {
     day: (day: number) => `Day ${day}`,
-    outfit: "What to wear",
+    outfit: "Wear today",
     unavailable: "There is no saved outfit for this day.",
     emptyDay: "No stops are scheduled for this day yet.",
     slots: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" },
@@ -57,6 +57,11 @@ const copy = {
   },
 } as const;
 
+function dayDate(date: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" })
+    .format(new Date(`${date}T00:00:00Z`));
+}
+
 export function bookingText(days: number | null, locale: Locale): string {
   return copy[locale].booking(days);
 }
@@ -65,21 +70,15 @@ export function dayLabel(day: number, locale: Locale): string {
   return copy[locale].day(day);
 }
 
+/** The day's outfit in a line and its notes (2026-12-06: the table took more room than the stops). */
 function Outfit({ outfit, locale }: { readonly outfit: DayOutfit | undefined; readonly locale: Locale }) {
   const text = copy[locale];
+  if (!outfit) return <p className={styles.outfitNote}>{text.unavailable}</p>;
+  const names = slotEntries(outfit, locale).flatMap(({ entries }) => entries).map(({ name }) => name);
   return (
     <section className={styles.outfit}>
-      <h3>{text.outfit}</h3>
-      {outfit ? (
-        <>
-          <dl className={styles.outfitList}>
-            {slotEntries(outfit, locale).flatMap(({ entries }) => entries).map(({ key, name, reasons }) => (
-              <div key={key}><dt>{name}</dt><dd>{reasons.join(locale === "zh" ? "、" : "; ")}</dd></div>
-            ))}
-          </dl>
-          {outfitNotes(outfit, locale).map((note, index) => <p key={index}>{note}</p>)}
-        </>
-      ) : <p>{text.unavailable}</p>}
+      <p><strong>{text.outfit}</strong>{locale === "zh" ? "：" : ": "}{names.join(" · ")}</p>
+      {outfitNotes(outfit, locale).map((note, index) => <p key={index} className={styles.outfitNote}>{note}</p>)}
     </section>
   );
 }
@@ -145,6 +144,7 @@ function DailyStop({ stop, day, draft, cards, cityCards, locale, transport }: {
   const check = draft.checks?.find(({ day: number, spotId }) => number === day.day && spotId === stop.spotId);
   return (
     <li className={styles.stop}>
+      {card?.catalog?.photo ? <StopPhoto photo={card.catalog.photo} name={card.name} /> : null}
       {leg ? <p className={styles.arrival}>{legText(leg, transport, locale, { from: cards.get(leg.fromSpotId)?.name ?? leg.fromSpotId, to: card?.name ?? stop.spotId })}</p> : null}
       <h4>{stop.anchor ? <span className={styles.anchor}>{stop.anchor.time}</span> : null}{card?.name ?? stop.spotId}</h4>
       {stop.anchor ? <p>{stop.anchor.reason} <a className={styles.source} href={sourceLink(stop.anchor.evidence.url)}>{sourceHost(stop.anchor.evidence.url)}</a></p> : null}
@@ -153,7 +153,9 @@ function DailyStop({ stop, day, draft, cards, cityCards, locale, transport }: {
         <>
           <StopWeatherLine line={stopWeather(card, day.date, cityCards)} locale={locale} />
           {card.catalog ? (
-            <p className={styles.muted}>{copy[locale].catalogNote}{locale === "zh" ? ` · ${card.catalog.summary}` : ""}</p>
+            locale === "zh"
+              ? <p className={styles.summary}>{card.catalog.summary}<span className={styles.noteLabel}>{copy[locale].catalogNote}</span></p>
+              : <p className={styles.muted}>{copy[locale].catalogNote}</p>
           ) : card.mapCheck.status !== "located" ? <p className={styles.muted}>{copy[locale].unlocated}</p> : null}
           {locale === "zh" ? card.catalog?.tips?.map((tip) => <p key={tip.name} className={styles.muted}>{tip.name} · {tip.advice}</p>) : null}
           {locale === "zh" ? card.catalog?.access?.map((access) => (
@@ -179,11 +181,11 @@ export function HandbookDay({ day, plan, cards, locale, transport }: {
   const photo = plan.dayPhotos.find(({ day: number }) => number === day.day)?.image;
   const transfers = (draft.transfers ?? []).filter(({ day: number }) => number === day.day);
   return (
-    <section className={styles.page} id={`meri-day-${day.day}`}>
+    <section className={styles.day} id={`meri-day-${day.day}`}>
+      {/* The theme is what the day is; its number, date and city are the line above (2026-12-06). */}
       <header className={styles.sectionHead}>
-        <p className={styles.kicker}>{dayLabel(day.day, locale)}{day.date ? ` · ${day.date}` : ""}</p>
-        <h2>{day.city}</h2>
-        {day.theme ? <p className={styles.subtitle}>{day.theme}</p> : null}
+        <p className={styles.kicker}>{[dayLabel(day.day, locale), day.date ? dayDate(day.date, locale) : null, day.city].filter(Boolean).join(" · ")}</p>
+        <h2>{day.theme ?? day.city}</h2>
         <DayWeatherLine view={dayWeather(day, cityCards)} locale={locale} />
       </header>
       {photo ? <DayPhoto photo={photo} locale={locale} /> : null}

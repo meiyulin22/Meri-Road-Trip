@@ -12,6 +12,7 @@ import { PlanTransferCard } from "../../plan-transfer-card";
 import { DayWeatherBadge, WeatherCredit } from "../../plan-weather";
 import { dayWeather, forecastProviders } from "../../plan-weather-view";
 import { HandbookCity } from "./handbook-city";
+import { DayPhoto, placePhotoCredit } from "./handbook-photos";
 import { bookingText, dayLabel, HandbookDay } from "./handbook-day";
 import styles from "./handbook.module.css";
 
@@ -32,7 +33,7 @@ const copy = {
     packing: "打包清单",
     noPacking: "此计划没有保存穿搭建议，暂无对应的打包清单。",
     notes: "来源与备注",
-    rollinggo: "酒店信息和图片来自 RollingGo；价格是参考价，以预订页面为准。Meri 不代订，也不收佣金。",
+    rollinggo: "酒店信息来自 RollingGo；价格是参考价，以预订页面为准。Meri 不代订，也不收佣金。",
     independent: "Meri 是个人非商业项目。",
     checkOpening: "请在出发前确认开放时间和预约要求。",
   },
@@ -52,7 +53,7 @@ const copy = {
     packing: "Packing list",
     noPacking: "This plan has no saved outfits to build a packing list from.",
     notes: "Sources and notes",
-    rollinggo: "Hotel details and photos are from RollingGo. Prices are reference rates. Check the booking page for its price. Meri makes no bookings and takes no commission.",
+    rollinggo: "Hotel details are from RollingGo. Prices are reference rates. Check the booking page for its price. Meri makes no bookings and takes no commission.",
     independent: "Meri is a personal, non-commercial project.",
     checkOpening: "Confirm opening hours and booking requirements before setting off.",
   },
@@ -64,9 +65,12 @@ function coverDates(version: PlanVersion, locale: Locale): string {
   return [...new Set(dates)].join(" – ") || copy[locale].noDates;
 }
 
-function Cover({ version, locale, stale }: { readonly version: PlanVersion; readonly locale: Locale; readonly stale: boolean }) {
+/** The cover (2026-12-06): the first day's photo where it can be credited, else the drawn mountains and red panda. */
+async function Cover({ version, locale, stale }: { readonly version: PlanVersion; readonly locale: Locale; readonly stale: boolean }) {
   const text = copy[locale];
   const { tripState, plan } = version;
+  const photo = plan.dayPhotos[0]?.image ?? null;
+  const credited = photo ? await placePhotoCredit(photo) : null;
   return (
     <header className={styles.cover}>
       <div className={styles.coverTop}>
@@ -78,7 +82,7 @@ function Cover({ version, locale, stale }: { readonly version: PlanVersion; read
         <h1>{tripState.name.state === "missing" ? text.handbook : tripState.name.value}</h1>
         <p>{coverDates(version, locale)}</p>
       </div>
-      <div className={styles.pandaPanel} aria-hidden="true">
+      {photo && credited ? <DayPhoto photo={photo} locale={locale} variant="cover" /> : <div className={styles.pandaPanel} aria-hidden="true">
         <svg className={styles.mountains} viewBox="0 0 600 300" preserveAspectRatio="xMidYMax slice">
           <circle cx="478" cy="76" r="34" fill="#e8c7a3" />
           <path d="M0 239 95 166 160 199 279 97 375 192 444 151 600 249V300H0Z" fill="#a9bca3" />
@@ -88,7 +92,7 @@ function Cover({ version, locale, stale }: { readonly version: PlanVersion; read
         <svg className={styles.panda} viewBox={`0 0 ${gridWidth} ${gridHeight}`} shapeRendering="crispEdges">
           {basePixels.map(([x, y, width, height, fill], index) => <rect key={index} x={x} y={y} width={width} height={height} fill={fill} />)}
         </svg>
-      </div>
+      </div>}
       <p className={styles.coverRoute}>{plan.draft.route.cities.map(({ city }) => city).join(" → ")}</p>
       {stale ? <p className={styles.staleNote}>{text.outdatedNote}</p> : null}
     </header>
@@ -194,12 +198,17 @@ export function PlanHandbook({ version, locale, stale }: { readonly version: Pla
     <main className={styles.handbook} lang={htmlLang(locale)}>
       <Cover version={version} locale={locale} stale={stale} />
       <Overview plan={plan} locale={locale} />
-      {draft.days.map((day) => <HandbookDay key={day.day} day={day} plan={plan} cards={cards} locale={locale} transport={transport} />)}
+      {/* Days follow one another, and so do the cities: a page each left most of every second page empty (2026-12-06). */}
+      <div className={styles.page}>
+        {draft.days.map((day) => <HandbookDay key={day.day} day={day} plan={plan} cards={cards} locale={locale} transport={transport} />)}
+      </div>
+      <div className={styles.cities}>
       {draft.route.cities.map((city, index) => (
         <HandbookCity key={`${city.province}-${city.city}-${index}`} city={city} stays={draft.stays ?? []} food={draft.food ?? []}
           tips={plan.cities.find(({ province, city: name }) => province === city.province && name === city.city)?.tips ?? []}
           access={plan.cities.find(({ province, city: name }) => province === city.province && name === city.city)?.access ?? []} locale={locale} />
       ))}
+      </div>
       <section className={styles.page} id="meri-travel">
         <header className={styles.sectionHead}><h2>{text.travel}</h2></header>
         {draft.transfers?.length ? draft.transfers.map((leg, index) => (
