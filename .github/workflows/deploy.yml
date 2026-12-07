@@ -57,6 +57,7 @@ jobs:
       - name: Lint, types, tests
         run: |
           npm run lint
+          npx next typegen
           npx tsc --noEmit -p .
           npm test
 
