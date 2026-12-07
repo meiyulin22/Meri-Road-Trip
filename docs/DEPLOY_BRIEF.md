@@ -30,10 +30,12 @@ catalog) ships with the code.
 ## 4. Hard rules (each learned the hard way)
 
 1. **Tianditu**: one probe at a time; on HTTP 418 or a CloudWAF "访问被拦截" page, stop for the day, no retries.
-   On 2026-11-21 three quick hand-typed curl calls from one machine got a 418. `TIANDITU_API_KEY` must be a
-   key of type **服务端** (check its type in the Tianditu console); a 浏览器端 key is refused from servers
-   (code 301012, 「Key权限类型为:浏览器端」). merlin has both kinds; ask merlin which is which, never print them.
-   Add the server's public IP to the server key's whitelist before probing. Best probe: run Meri's own code
+   On 2026-11-21 three quick hand-typed curl calls from one machine got a 418. A 浏览器端 key whose domain
+   whitelist is filled is refused from servers (code 301012, 「Key权限类型为:浏览器端」). Checked 2026-12-07 on the
+   Aliyun server: the key in use is of type 浏览器端 with an **empty** domain whitelist, and it works from the
+   server with no IP added (the plan map's tiles load through `/api/map-tiles`). It never reaches a browser (the
+   server relays tiles since 1.2104), so this is safe for now. If Tianditu ever requires a domain on browser keys,
+   switch `TIANDITU_API_KEY` to merlin's 服务端 key and add the server's public IP to its whitelist. Never print keys. Best probe: run Meri's own code
    path once (a plan or a location lookup), not hand-written curl. In cmd, percent-encode the `ds` JSON.
 2. **Never commit or print secrets.** Keys live only in the server's environment / `.env.local` on the
    server. Do not paste keys into chat or logs.
