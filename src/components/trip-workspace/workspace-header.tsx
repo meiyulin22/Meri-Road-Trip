@@ -19,7 +19,7 @@ export function WorkspaceHeader({ cover, tripState }: {
     <>
       <header className={styles.header} data-region="header">
         <Link className={styles.brandLockup} href="/" aria-label={words.homeLabel}>
-          <Image src="/brand/meri-home-mountain.png" width={52} height={40} alt="" />
+          <Image src="/brand/meri-home-mountain.webp" width={52} height={40} alt="" />
           <span>Meri</span>
         </Link>
         <Link className={styles.homeLink} href="/">

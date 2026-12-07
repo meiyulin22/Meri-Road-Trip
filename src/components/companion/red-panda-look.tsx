@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { assetUrl } from "../ui/asset-url";
 import { createRedPandaCompanion, type RedPandaCompanion } from "./red-panda-companion";
 import styles from "./red-panda-look.module.css";
 
@@ -25,7 +26,7 @@ export function RedPandaLook({ active }: { readonly active: boolean }) {
 
   return <div aria-hidden="true" className={styles.stage} data-active={active} ref={stage}>
     {/* eslint-disable-next-line @next/next/no-img-element -- local decorative fallback, also used with reduced motion */}
-    <img alt="" className={styles.front} draggable={false} src="/companion/red-panda/front.webp" />
+    <img alt="" className={styles.front} draggable={false} src={assetUrl("/companion/red-panda/front.webp")} />
     <div className={styles.look} ref={look} />
     <div className={styles.peek} ref={peek} />
     {/* One persistent, invisible all-keyframe clock. Only the alpha sprite is displayed. */}

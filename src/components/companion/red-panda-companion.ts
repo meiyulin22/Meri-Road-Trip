@@ -1,6 +1,7 @@
 import lookGrid from "../../../public/companion/red-panda/look.json";
 import peekAtlas from "../../../public/companion/red-panda/peek.json";
 import timeline from "../../../public/companion/red-panda/peek-timeline.json";
+import { assetUrl } from "../ui/asset-url";
 import { createCssSpriteRenderer, createFrameAnimator, createSegmentPlayer,
   type FrameAnimator, type SegmentPlayer, type TimelineSegment } from "./oil-motion-frame-animator";
 import { canTrackPointer, gridFrame, neutralPosition, pointerPosition, type Point } from "./red-panda-look-model";
@@ -8,7 +9,7 @@ import { settledPeekState } from "./red-panda-peek-model";
 
 export interface RedPandaCompanion { setActive(active: boolean): void; destroy(): void; }
 
-const base = "/companion/red-panda/";
+const art = (file: string) => assetUrl(`/companion/red-panda/${file}`);
 const neutral = neutralPosition(lookGrid);
 
 /** Connect two approved media surfaces at their neutral hold; never mix visible poses. */
@@ -157,11 +158,11 @@ export function createRedPandaCompanion({ stage, look, peek, video }: {
       const timeout = new Promise<never>((_, reject) => {
         timer = window.setTimeout(() => reject(new Error("Optional companion decode timed out")), 60000);
       });
-      video.src = `${base}peek-clock.mp4`; video.preload = "auto"; video.load();
-      await Promise.race([Promise.all([decodeImage(`${base}look.webp`), decodeImage(`${base}peek.webp`), media]), timeout]);
+      video.src = art("peek-clock.mp4"); video.preload = "auto"; video.load();
+      await Promise.race([Promise.all([decodeImage(art("look.webp")), decodeImage(art("peek.webp")), media]), timeout]);
       if (destroyed) return;
-      look.style.backgroundImage = `url(${base}look.webp)`;
-      peek.style.backgroundImage = `url(${base}peek.webp)`;
+      look.style.backgroundImage = `url("${art("look.webp")}")`;
+      peek.style.backgroundImage = `url("${art("peek.webp")}")`;
       ready = true; stage.dataset.ready = "true"; reconcile();
     } catch { fail(); }
     finally {

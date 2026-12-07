@@ -72,7 +72,7 @@ export function PlanHandoffPage({ tripId, savedHandoff = null }: {
       <div className={styles.sheet}>
         <header className={styles.topBar}>
           <Link className={styles.brandLockup} href="/" aria-label="Meri">
-            <Image src="/brand/meri-home-mountain.png" width={52} height={40} alt="" />
+            <Image src="/brand/meri-home-mountain.webp" width={52} height={40} alt="" />
             <span>Meri</span>
           </Link>
           {/* Home, not the Workspace: a journey with a plan is closed there (2026-11-21). */}

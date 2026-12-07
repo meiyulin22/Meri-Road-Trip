@@ -291,7 +291,7 @@
   position: absolute;
   z-index: -2;
   inset: -0.8rem;
-  background: url("/backgrounds/workspace-alpine-day.webp") center 52% / cover;
+  background: url("../../../public/backgrounds/workspace-alpine-day.webp") center 52% / cover;
 }
 
 .coverPhoto { object-fit: cover; }

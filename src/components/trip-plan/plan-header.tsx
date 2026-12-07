@@ -23,7 +23,7 @@ export function PlanTopBar({ calendarReady, onCalendar, onPrint }: {
   return (
     <header className={styles.topBar}>
       <Link className={styles.brandLockup} href="/" aria-label="Meri">
-        <Image src="/brand/meri-home-mountain.png" width={52} height={40} alt="" />
+        <Image src="/brand/meri-home-mountain.webp" width={52} height={40} alt="" />
         <span>Meri</span>
       </Link>
       <Link className={styles.backLink} href="/trips">

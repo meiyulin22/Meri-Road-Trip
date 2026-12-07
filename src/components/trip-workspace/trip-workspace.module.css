@@ -16,7 +16,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(rgba(238, 245, 241, .12), rgba(223, 237, 224, .08)), url("/backgrounds/workspace-alpine-day.webp") center / cover no-repeat;
+  background: linear-gradient(rgba(238, 245, 241, .12), rgba(223, 237, 224, .08)), url("../../../public/backgrounds/workspace-alpine-day.webp") center / cover no-repeat;
 }
 .workspaceApplication {
   position: relative;
@@ -62,7 +62,7 @@
   min-width: 0;
   margin: 32px 16px 24px 34px;
 }
-.journeyThumbnail { flex: 0 0 104px; height: 106px; border-radius: 13px; background: url("/backgrounds/workspace-alpine-day.webp") 38% 60% / cover; box-shadow: inset 0 0 0 1px rgba(38, 69, 57, .06); }
+.journeyThumbnail { flex: 0 0 104px; height: 106px; border-radius: 13px; background: url("../../../public/backgrounds/workspace-alpine-day.webp") 38% 60% / cover; box-shadow: inset 0 0 0 1px rgba(38, 69, 57, .06); }
 .journeyThumbnail { position: relative; overflow: hidden; }
 .journeyThumbnail img { object-fit: cover; }
 .journeyHeadingText { min-width: 0; }

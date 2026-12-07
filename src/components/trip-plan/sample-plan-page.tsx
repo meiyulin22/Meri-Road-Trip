@@ -58,7 +58,7 @@ export function SamplePlanPage({ slug, version, progress }: {
       <div className={styles.sheet}>
         <header className={styles.topBar}>
           <Link className={styles.brandLockup} href="/" aria-label="Meri">
-            <Image src="/brand/meri-home-mountain.png" width={52} height={40} alt="" />
+            <Image src="/brand/meri-home-mountain.webp" width={52} height={40} alt="" />
             <span>Meri</span>
           </Link>
           <Link className={styles.backLink} href="/" aria-label={words.plan.backToHome}>

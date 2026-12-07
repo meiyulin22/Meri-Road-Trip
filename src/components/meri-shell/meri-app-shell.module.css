@@ -154,7 +154,7 @@
   left: 0;
   height: clamp(15rem, 38dvh, 28rem);
   pointer-events: none;
-  background-image: url("/backgrounds/home-v2-landscape.webp");
+  background-image: url("../../../public/backgrounds/home-v2-landscape.webp");
   background-position: center bottom;
   background-size: cover;
   background-repeat: no-repeat;

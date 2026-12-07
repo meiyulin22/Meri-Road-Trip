@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+
+import { assetUrl } from "../ui/asset-url";
 import styles from "./companion.module.css";
 
-const media = "/companion/workspace-red-panda/";
 const actions = [
   ["take-out", "look", "stow"],
   ["walk"],
@@ -67,7 +68,7 @@ export function WorkspaceRedPanda() {
       clip = actions[action][step];
       stage!.dataset.clip = clip;
       delete stage!.dataset.playing;
-      player!.src = media + clip + ".webm";
+      player!.src = assetUrl(`/companion/workspace-red-panda/${clip}.webm`);
       loading = window.setTimeout(fail, 12000);
       play();
     }
@@ -87,7 +88,10 @@ export function WorkspaceRedPanda() {
       const context = canvas.getContext("2d");
       if (!context) return fail();
       context.drawImage(player!, 0, 0, 1, 1, 0, 0, 1, 1);
-      if (context.getImageData(0, 0, 1, 1).data[3] !== 0) return fail();
+      // From the CDN the clip needs CORS to be read back; without it the poster stays.
+      let alpha: number;
+      try { alpha = context.getImageData(0, 0, 1, 1).data[3]; } catch { return fail(); }
+      if (alpha !== 0) return fail();
       stage!.dataset.playing = "true";
     }
 
@@ -141,7 +145,7 @@ export function WorkspaceRedPanda() {
 
   return (
     <div aria-hidden="true" className={styles.workspacePanda} data-clip="idle" ref={container}>
-      <video muted playsInline preload="none" ref={video} />
+      <video crossOrigin="anonymous" muted playsInline preload="none" ref={video} />
     </div>
   );
 }

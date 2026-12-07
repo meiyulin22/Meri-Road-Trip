@@ -183,7 +183,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [README.md](../README.md) | 文档/开发约定 | 本地运行、环境变量、检查命令、架构入口和部署说明。 |
 | [drizzle.config.ts](../drizzle.config.ts) | 工程配置 | 加载本地环境，指定 PostgreSQL schema 和迁移目录，检查 DATABASE_URL。 |
 | [eslint.config.mjs](../eslint.config.mjs) | 工程配置 | ESLint flat config，组合 Next.js 和 TypeScript 规则及忽略项。 |
-| [next.config.ts](../next.config.ts) | 工程配置 | Next.js 配置入口：允许 next/image 从照片提供方的白名单主机取图；开发模式下 `images.dangerouslyAllowLocalIP`，因为本机 Mihomo TUN 的 fake-IP（198.18.x.x）会被优化器当内网地址拒绝，远端照片全部 400。 |
+| [next.config.ts](../next.config.ts) | 工程配置 | Next.js 配置入口：允许 next/image 从照片提供方的白名单主机取图；开发模式下 `images.dangerouslyAllowLocalIP`，因为本机 Mihomo TUN 的 fake-IP（198.18.x.x）会被优化器当内网地址拒绝，远端照片全部 400。；1.2245 起 `NEXT_PUBLIC_ASSET_ORIGIN` 设了就把 `assetPrefix`、`images.path` 指向 CDN，给公开静态路径加 `Access-Control-Allow-Origin: *`，并从 `REVISION` 读出 `NEXT_PUBLIC_ASSET_VERSION`（`?v=`）。 |
 | [.gitattributes](../.gitattributes) | 工程配置 | `* text=auto eol=lf`：所有文本文件在任何平台上都按 LF 检出（图片等二进制按 binary 处理）。没有它，Windows 上 `core.autocrlf=true` 会把快照转成 CRLF，中文 prompt 锁定测试因行尾不同而失败（2026-10-23）。 |
 | [package-lock.json](../package-lock.json) | 工程配置 | 锁定 npm 依赖解析结果，保证安装版本可重现。 |
 | [package.json](../package.json) | 工程配置 | 项目信息、依赖（1.2104 起有 Leaflet，画计划页地图）与 dev/build/start/lint/test/typecheck 命令；`test` 跑 `src/` 和 `scripts/` 下的测试。 |
@@ -458,6 +458,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/ui/pixel-heading-character.module.css](../src/components/ui/pixel-heading-character.module.css) | 表现层 | 像素标题字符布局、字体和动画相关样式。 |
 | [src/components/ui/pixel-heading-character.tsx](../src/components/ui/pixel-heading-character.tsx) | 表现层 | 像素字符标题组件，处理字体/字符动画模式和减少动态效果。 |
 | [src/components/ui/language-toggle.module.css](../src/components/ui/language-toggle.module.css) | 表现层 | 语言切换的胶囊样式，尺寸配色与首页 Profile 一致，当前语言高亮。 |
+| [src/components/ui/asset-url.ts](../src/components/ui/asset-url.ts) | 表现层 | `assetUrl(path)`：页面自己加载的 `public/` 文件（logo、小熊猫图集与视频）在设了 `NEXT_PUBLIC_ASSET_ORIGIN` 时走 CDN，并带 `?v=<部署 commit>`；`next/image` 与 CSS `url()` 不用它。 |
+| [src/components/ui/asset-url.test.ts](../src/components/ui/asset-url.test.ts) | 测试 | 无 CDN 时原样、加前缀与版本、只接受站内根路径。 |
 | [src/components/ui/language-toggle.tsx](../src/components/ui/language-toggle.tsx) | 表现层 | 「中 \| EN」切换：每种语言用自己的文字命名，点击写 `meri_locale` cookie 并刷新页面。 |
 | [src/components/ui/language-toggle.test.tsx](../src/components/ui/language-toggle.test.tsx) | 测试（对应模块边界） | 验证两种语言的名称、lang 属性和当前语言的按下状态。 |
 | [src/components/ui/skeleton.module.css](../src/components/ui/skeleton.module.css) | 表现层 | 骨架块底色与呼吸闪烁动画，减少动态效果时静止。 |
@@ -1017,7 +1019,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [public/backgrounds/workspace-alpine-day.webp](../public/backgrounds/workspace-alpine-day.webp) | 展示资源 | 当前 Workspace 背景、旅程缩略图和右侧封面共用的山景图。 |
 | [public/brand/meri-app-icon-1024.png](../public/brand/meri-app-icon-1024.png) | 展示资源 | layout/manifest 使用的应用安装图标。 |
 | [public/brand/meri-favicon.svg](../public/brand/meri-favicon.svg) | 展示资源 | layout 使用的网站 favicon。 |
-| [public/brand/meri-home-mountain.png](../public/brand/meri-home-mountain.png) | 展示资源 | 首页和 Workspace header 使用的山形品牌图。 |
+| [public/brand/meri-home-mountain.webp](../public/brand/meri-home-mountain.webp) | 展示资源 | 首页和 Workspace header 使用的山形品牌图（750px webp，约 31 KB；1.2245 前是 1.7 MB 的 PNG）。 |
 | [public/brand/meri-lockup.svg](../public/brand/meri-lockup.svg) | 展示资源 | Workspace 使用的组合品牌标识。 |
 | [public/brand/meri-mark.svg](../public/brand/meri-mark.svg) | 展示资源 | Journey 列表等处使用的独立图形标识。 |
 | [public/brand/meri-wordmark.svg](../public/brand/meri-wordmark.svg) | 展示资源 | Journey 列表/缺状态页面使用的文字标识。 |

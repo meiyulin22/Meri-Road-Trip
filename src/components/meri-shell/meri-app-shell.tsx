@@ -15,6 +15,7 @@ import { createPlacePhotoProvider } from "@/platform/map-providers";
 import { messages } from "@/components/i18n/messages";
 import { requestLocale } from "@/platform/locale/request-locale";
 
+import { assetUrl } from "../ui/asset-url";
 import { LanguageToggle } from "../ui/language-toggle";
 import { PixelHeading } from "../ui/pixel-heading-character";
 import { HomeEntrance } from "./home-entrance";
@@ -80,11 +81,11 @@ export async function MeriAppShell() {
             <Image
               alt=""
               className={styles.brandMark}
-              height={887}
+              height={375}
               priority
-              src="/brand/meri-home-mountain.png"
+              src={assetUrl("/brand/meri-home-mountain.webp")}
               unoptimized
-              width={1774}
+              width={750}
             />
             <PixelHeading
               aria-hidden="true"

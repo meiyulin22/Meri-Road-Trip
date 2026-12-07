@@ -116,6 +116,34 @@ catalog) ships with the code.
 - Smoke-test a saved Chinese plan with the service account. Check the font, page breaks, contents links and
   download through the reverse proxy. This check reads a saved plan and spends no model quota.
 
+### Static files through the CDN (1.2245)
+
+- Aliyun CDN domain `static.geniussrecs.com` (set up 2026-12-07): origin `106.14.86.37`, default origin HOST
+  `geniussrecs.com`, origin protocol HTTPS 443, origin SNI `geniussrecs.com`; caps 2 GB traffic and 1 million
+  HTTPS requests per day (over a cap the CDN domain goes offline until the next day; no overdraft); DNS `static`
+  CNAME to the Aliyun-given `…w.kunlunaq.com`. The query string must stay part of the cache key (do not turn on
+  「忽略参数」): `/_next/image?url=…&w=…` and `?v=` depend on it.
+- Switch: `NEXT_PUBLIC_ASSET_ORIGIN=https://static.geniussrecs.com`, in **both** places: the build environment
+  (client code, `images.path` and `assetUrl()` are fixed at build) and the server's `.env.local` (`next start`
+  reads `next.config.ts` again: `assetPrefix` for the page's JS/CSS and the CORS headers come from there).
+  Either one missing still works, half through the CDN; both missing is the old behaviour.
+- What goes through the CDN: `/_next/static` (JS, CSS, fonts, CSS background images, bundled with hashed
+  names), `/_next/image` (every `next/image` photo), and the `public/` files that `assetUrl()` names (logo,
+  red panda atlases and clips) with `?v=<commit>` from `REVISION`. Pages, `/api`, plan streams, PDFs, map tiles
+  and `/media` photos stay on `geniussrecs.com`.
+- CORS: with the switch on, the site sends `Access-Control-Allow-Origin: *` on those public, cookie-free paths and
+  the CDN passes it on, so fonts, CSS masks and the workspace red panda's canvas check work; the CDN needs no
+  CORS rule.
+- Edge certificate: Aliyun 个人测试证书 (pro), issued 2026-12-07, **expires 2027-06-08**, not renewable. Before
+  then buy a new one in 数字证书管理服务, apply for `static.geniussrecs.com` with automatic DNS validation, and
+  pick it in CDN → `static.geniussrecs.com` → HTTPS配置. An expired certificate breaks every style and image. The
+  server's own Let's Encrypt certificate is separate and renews itself.
+- If the CDN fails: rebuild without the variable and remove it from `.env.local`; or, without a rebuild, point
+  the `static` DNS record at the server (A `106.14.86.37`) after adding `static.geniussrecs.com` to nginx and
+  certbot.
+- After a deploy, CDN 刷新预热 can warm `https://static.geniussrecs.com/brand/meri-home-mountain.webp?v=<commit>`
+  and the red panda files so a first visitor elsewhere in China does not wait for the 3 Mbps origin.
+
 ## 6. Code changes still needed before launch (not your scope unless merlin assigns them)
 
 - `src/platform/persistence/database/db.ts` uses node-postgres only for `localhost`/`127.0.0.1`; any other host

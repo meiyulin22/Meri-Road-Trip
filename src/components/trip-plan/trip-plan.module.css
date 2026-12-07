@@ -30,7 +30,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(rgba(238, 245, 241, .12), rgba(223, 237, 224, .08)), url("/backgrounds/workspace-alpine-day.webp") center / cover no-repeat;
+  background: linear-gradient(rgba(238, 245, 241, .12), rgba(223, 237, 224, .08)), url("../../../public/backgrounds/workspace-alpine-day.webp") center / cover no-repeat;
 }
 
 .sheet {
