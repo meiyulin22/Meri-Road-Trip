@@ -5,6 +5,8 @@
 > This is a brief, not a plan of record: decisions below were made with merlin; anything marked **open**
 > is for merlin to decide, not you.
 
+> To set up a new server step by step, follow [DEPLOY_NEW_VPS.md](DEPLOY_NEW_VPS.md) (Chinese).
+
 ## 1. Read first
 
 `CLAUDE.md`, then `docs/PROJECT.md`, `docs/ARCHITECTURE.md` (§2 tech table: every provider and its limits),
@@ -173,7 +175,7 @@ receives a package. Nothing is built on the server (a 2 GB box hangs on `next bu
    and also needs `server_ready`.
 3. Build with a dummy `DATABASE_URL` and `NEXT_PUBLIC_ASSET_ORIGIN` from the `ASSET_ORIGIN` variable,
    rewrite runner paths in `.next/required-server-files.*` to `/home/meri/meri`, and pack `.next` (without
-   `.next/cache`), `REVISION`, `next.config.ts` and the changed public files.
+   `.next/cache` and source maps, about 8 MB instead of 30 MB over the slow link to China), `REVISION`, `next.config.ts` and the changed public files.
 4. `ssh meri deploy < package.tar.gz`. On the server,
    [scripts/deploy/server-deploy.sh](../scripts/deploy/server-deploy.sh) unpacks into a staging folder,
    refuses a package with other paths, stops the service, keeps the old build as `.next-prev`, swaps,

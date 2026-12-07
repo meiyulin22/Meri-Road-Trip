@@ -1,0 +1,14 @@
+# 构建时不送进 Docker 的文件（BuildKit 会自动读取「Dockerfile 名.dockerignore」）。
+# 少送文件 = 构建更快，也避免把密钥打进镜像。
+.git
+node_modules
+.next
+.cache
+assets
+data
+.work
+*.log
+# 密钥永远不能进镜像：运行时由 docker-compose.yml 的 env_file 读取。
+.env
+.env.*
+!.env.example

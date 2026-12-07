@@ -31,7 +31,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
@@ -123,7 +123,9 @@ jobs:
         run: |
           printf '%s\n' .next REVISION next.config.ts > pack-list.txt
           cat public-files.txt >> pack-list.txt
-          tar --exclude .next/cache -czf package.tar.gz -T pack-list.txt
+          # Source maps are ~100 MB of the build and only help debugging; leaving them
+          # out takes the package from ~30 MB to ~8 MB for the slow link to China.
+          tar --exclude .next/cache --exclude '*.map' -czf package.tar.gz -T pack-list.txt
           ls -lh package.tar.gz
 
       - name: Install on the server

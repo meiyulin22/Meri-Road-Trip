@@ -177,6 +177,9 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | --- | --- | --- |
 | [.env.example](../.env.example) | 工程配置 | 服务端环境变量模板，提供数据库、Kimi、天地图、Bocha、时区和日志配置示例；末尾一组是 Generate plan 提供方试验的变量名（高德 JS 地图、和风天气、RollingGo、途牛、TypeSafe、AnySearch、天地图、阿里云百炼、华为位置服务），目前只有验证脚本读取；不放真实密钥。 |
 | [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) | 部署 | 推到 main 自动部署（只改文档的跳过）：在 GitHub 的机器上 lint、类型检查、测试，问服务器现在的版本并对比，依赖或迁移变了就停下等手动处理，带 CDN 地址编译、改路径、打包，SSH 交给服务器的部署脚本。 |
+| [deploy/docker/Dockerfile](../deploy/docker/Dockerfile) | 部署（参考，未使用） | 2026-12-07：如果改用 Docker 的写法，带中文注释，未构建测试：四阶段（装依赖、编译、运行依赖加 Chromium、运行镜像），和现在的 Actions 编译、服务器 npm ci、systemd 一一对应。 |
+| [deploy/docker/Dockerfile.dockerignore](../deploy/docker/Dockerfile.dockerignore) | 部署（参考，未使用） | 构建时不送进 Docker 的文件，密钥 `.env*` 永远不进镜像。 |
+| [deploy/docker/docker-compose.yml](../deploy/docker/docker-compose.yml) | 部署（参考，未使用） | db（pgvector/pg18）、migrate（跑完即退）、app 三个服务；app 和 migrate 共用 db 的网络、库地址写 localhost，因为 `db.ts` 只对 localhost 用普通驱动；nginx 仍在宿主机。 |
 | [.gitignore](../.gitignore) | 工程配置 | 忽略依赖、构建结果、环境密钥、日志和 TypeScript 生成文件。 |
 | [AGENTS.md](../AGENTS.md) | 文档/开发约定 | 所有 AI 的共同入口：必读文档（Agent 工作另读 `src/agents/README.md`）、Git 修改保护、当前业务边界及 Next.js 本地指南要求。 |
 | [.claude/launch.json](../.claude/launch.json) | 开发工具配置 | Claude 浏览器预览面板启动 `npm run dev`（端口 3000）的配置，不影响应用运行。 |
@@ -195,6 +198,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | 文件地址 | 层/类别 | 做什么 |
 | --- | --- | --- |
 | [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) | 文档/开发约定 | 当前模型权威、模块分工、目的地选择和并发边界；区分已实现与未来研究。 |
+| [docs/DEPLOY_NEW_VPS.md](../docs/DEPLOY_NEW_VPS.md) | 文档/部署 | 2026-12-07：从零部署到一台新 VPS 的一步一步说明（中文，不含密钥）：服务器、Node、Postgres、代码和依赖、`.env.local`、systemd、nginx 和证书、自动部署设置、图集导入、CDN、验收、日常和应急。 |
 | [docs/DEPLOY_BRIEF.md](../docs/DEPLOY_BRIEF.md) | 文档/部署交接 | 2026-11-21：给负责部署 VPS 的 agent 的交接说明：先定国内还是港日服务器、天地图和密钥的硬规定、部署步骤、上线前仍需的代码改动。 |
 | [docs/PHOTO_CATALOG_BRIEF.md](PHOTO_CATALOG_BRIEF.md) | 交接文档 | B1：给另一个 agent（`codex` 分支）的目录景点和菜小照片任务和最终结果：复用 Wikimedia 客户端和许可证规则，景点 320px、菜 200px AVIF，清单带作者和许可证；2026-11-28 跑完，景点 322/1349、菜 9/316，3.23 MB，1.2223 合进 main。 |
 | [docs/PDF_EXPORT_BRIEF.md](../docs/PDF_EXPORT_BRIEF.md) | 文档/开发交接 | 2026-11-22：给另一个 agent 的 PDF 导出交接说明：只做 PDF、不用 LLM、现场生成不存储、Playwright 打印专用页面、版式、图片规则、进度条、在 `pdf-export` 分支上做、不合并 main。 |

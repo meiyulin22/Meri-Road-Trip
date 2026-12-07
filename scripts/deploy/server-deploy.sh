@@ -54,10 +54,9 @@ answers() {
 }
 
 cd "$app"
-[ -d .next ] || mv .next-prev .next
+if [ ! -d .next ] && [ -d .next-prev ]; then mv .next-prev .next; fi
 sudo -n /usr/bin/systemctl stop "$service"
-rm -rf .next-prev
-mv .next .next-prev
+if [ -d .next ]; then rm -rf .next-prev && mv .next .next-prev; fi
 cp next.config.ts next.config.ts.prev
 cp REVISION REVISION.prev 2>/dev/null || true
 mv "$staging/.next" .next
@@ -74,6 +73,7 @@ fi
 
 echo "new build did not answer; putting the previous one back" >&2
 sudo -n /usr/bin/systemctl stop "$service"
+if [ ! -d .next-prev ]; then echo "no previous build to put back (first deploy)" >&2; exit 4; fi
 rm -rf .next && mv .next-prev .next
 cp next.config.ts.prev next.config.ts
 [ -f REVISION.prev ] && cp REVISION.prev REVISION

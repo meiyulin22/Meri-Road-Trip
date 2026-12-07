@@ -1,0 +1,110 @@
+# Meri 用 Docker Compose 跑的样子 —— 参考写法，没有在用、也没有实际跑过。
+# 现在线上用的是 systemd + GitHub Actions，见 docs/DEPLOY_NEW_VPS.md。
+#
+# 三个服务，对应现在服务器上的三样东西：
+#   db       Postgres 18 + pgvector   ← 现在是 apt 装的 postgresql-18
+#   migrate  建表/改表，跑完就退出     ← 现在是手动 npm run db:migrate
+#   app      Meri 本身                ← 现在是 systemd 的 meri.service
+# nginx 和 HTTPS 证书仍然装在宿主机上（docs/DEPLOY_NEW_VPS.md 第 9 步），
+# 照旧转发到 127.0.0.1:3000，不用改。
+#
+# 怎么用（在这个文件所在的目录 deploy/docker/）：
+#   1. 同目录放一个 .env，只写一行：POSTGRES_PASSWORD=<数据库密码>
+#      （compose 自动读它，用来替换下面的 ${POSTGRES_PASSWORD}；不要提交）
+#   2. 仓库根目录放好服务器版 .env.local（和现在一样，见指南第 7 步）
+#   3. docker compose up -d --build        第一次：构建镜像、建库、迁移、启动
+#      docker compose logs -f app          看日志（对应 journalctl -u meri -f）
+#      docker compose down                 停止（数据卷保留，数据不丢）
+#   更新版本：拉新代码后再跑 docker compose up -d --build。
+
+services:
+  db:
+    # 官方 Postgres 镜像加了 pgvector 扩展；pg_trgm 是 Postgres 自带的。
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: meri
+      POSTGRES_DB: meri
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?put POSTGRES_PASSWORD in deploy/docker/.env}
+    volumes:
+      # 数据库文件放在命名数据卷里：容器删了、镜像换了，数据都还在。
+      - pgdata:/var/lib/postgresql
+    # 健康检查：数据库真正能连了，migrate 和 app 才启动。
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meri -d meri"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # 这里的端口其实是给 app 用的（见 app 的 network_mode 说明）。
+    # 只绑 127.0.0.1：外面只能经过宿主机上的 nginx 访问，和现在一样。
+    # 数据库的 5432 不发布到宿主机，外面连不到。
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  migrate:
+    # 用 Dockerfile 的 build 阶段：它有开发依赖（drizzle-kit），正式镜像里没有。
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: build
+    # 和 app 共用 db 的网络（原因见下面 app 的说明），所以数据库地址是 localhost。
+    network_mode: "service:db"
+    environment:
+      DATABASE_URL: postgresql://meri:${POSTGRES_PASSWORD}@localhost:5432/meri
+    # 迁移 0014 要建 vector 和 pg_trgm 扩展；这里 meri 是数据库的创建者（POSTGRES_USER），有权限。
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: runner
+      args:
+        # 和 GitHub 变量 ASSET_ORIGIN 是同一个值；不用 CDN 就删掉这一行。
+        NEXT_PUBLIC_ASSET_ORIGIN: https://static.example.com
+        # 国内服务器构建时打开下面两行：
+        # NPM_REGISTRY: https://registry.npmmirror.com
+        # PLAYWRIGHT_DOWNLOAD_HOST: https://cdn.npmmirror.com/binaries/playwright
+    # 所有密钥和设置都从服务器版 .env.local 读，不写进镜像。
+    env_file:
+      - ../../.env.local
+    # 下面几项覆盖 .env.local 里的同名设置，因为容器里的路径不一样。
+    environment:
+      DATABASE_URL: postgresql://meri:${POSTGRES_PASSWORD}@localhost:5432/meri
+      MERI_MEDIA_DIR: /data/media
+    # 为什么共用 db 的网络、数据库地址写 localhost，而不是常见的 "db:5432"：
+    # src/platform/persistence/database/db.ts 只在主机名是 localhost / 127.0.0.1 时
+    # 用普通 Postgres 驱动，其它主机名会当成 Neon 云数据库，连不上。
+    # 共用网络后 app 看到的 localhost 就是 db 容器，不用改代码。
+    # 以后把 db.ts 的判断放宽（待办里有），就能改回普通写法：
+    #   去掉 network_mode，DATABASE_URL 用 @db:5432，把上面 db 的 ports 挪到这里。
+    network_mode: "service:db"
+    volumes:
+      # 每天各服务的调用计数和缓存：删了额度计数就清零，所以要留住。
+      - meri-cache:/app/.cache
+      # 运行时下载的景点照片。
+      - meri-media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # 对应 meri.service 的 Restart=on-failure：崩溃了自动重启，服务器重启后也会自己起来。
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  meri-cache:
+  meri-media:
+
+# 和现在的方式比：
+# - 好处：一条命令就能在任何装了 Docker 的机器上起来，环境一模一样；Postgres 也不用手动装。
+# - 代价：镜像 1 GB 以上（Node + 依赖 + Chromium），国内服务器还要配镜像仓库或镜像加速；
+#   2G 内存的服务器上，构建镜像和在服务器上 npm run build 一样会卡死，
+#   所以镜像也得在别处（GitHub Actions 或 Mac）构建好再推到阿里云镜像仓库（ACR），服务器只拉取。
+# - 图集和样例行程的导入（指南第 11 步）照旧：docker compose exec app node … scripts/import-catalog.ts
+#   需要 tsx（开发依赖），所以要用 migrate 那个 build 阶段的镜像来跑。
