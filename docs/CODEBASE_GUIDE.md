@@ -183,7 +183,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [README.md](../README.md) | 文档/开发约定 | 本地运行、环境变量、检查命令、架构入口和部署说明。 |
 | [drizzle.config.ts](../drizzle.config.ts) | 工程配置 | 加载本地环境，指定 PostgreSQL schema 和迁移目录，检查 DATABASE_URL。 |
 | [eslint.config.mjs](../eslint.config.mjs) | 工程配置 | ESLint flat config，组合 Next.js 和 TypeScript 规则及忽略项。 |
-| [next.config.ts](../next.config.ts) | 工程配置 | Next.js 配置入口：允许 next/image 从照片提供方的白名单主机取图；开发模式下 `images.dangerouslyAllowLocalIP`，因为本机 Mihomo TUN 的 fake-IP（198.18.x.x）会被优化器当内网地址拒绝，远端照片全部 400。；1.2245 起 `NEXT_PUBLIC_ASSET_ORIGIN` 设了就把 `assetPrefix`、`images.path` 指向 CDN，给公开静态路径加 `Access-Control-Allow-Origin: *`，并从 `REVISION` 读出 `NEXT_PUBLIC_ASSET_VERSION`（`?v=`）。 |
+| [next.config.ts](../next.config.ts) | 工程配置 | Next.js 配置入口：允许 next/image 从照片提供方的白名单主机取图；开发模式下 `images.dangerouslyAllowLocalIP`，因为本机 Mihomo TUN 的 fake-IP（198.18.x.x）会被优化器当内网地址拒绝，远端照片全部 400。；1.2245 起 `NEXT_PUBLIC_ASSET_ORIGIN` 设了就把 `assetPrefix`、`images.path` 指向 CDN，给公开静态路径加 `Access-Control-Allow-Origin: *`，并从 `REVISION` 读出 `NEXT_PUBLIC_ASSET_VERSION`（`?v=`）；1.2247 起 `/companion/`、`/brand/` 回 `Cache-Control: public, max-age=3600, s-maxage=31536000`（CDN 存一年、浏览器一小时）。 |
 | [.gitattributes](../.gitattributes) | 工程配置 | `* text=auto eol=lf`：所有文本文件在任何平台上都按 LF 检出（图片等二进制按 binary 处理）。没有它，Windows 上 `core.autocrlf=true` 会把快照转成 CRLF，中文 prompt 锁定测试因行尾不同而失败（2026-10-23）。 |
 | [package-lock.json](../package-lock.json) | 工程配置 | 锁定 npm 依赖解析结果，保证安装版本可重现。 |
 | [package.json](../package.json) | 工程配置 | 项目信息、依赖（1.2104 起有 Leaflet，画计划页地图）与 dev/build/start/lint/test/typecheck 命令；`test` 跑 `src/` 和 `scripts/` 下的测试。 |
@@ -236,6 +236,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | [src/app/api/trips/[id]/plan-runs/route.ts](../src/app/api/trips/%5Bid%5D/plan-runs/route.ts) | HTTP 接口层 | POST 接收交接快照，交给 plan-run-handler：返回已保存的计划、正在跑的运行，或在后台开始新运行（202）。 |
 | [src/app/api/trips/[id]/plan-runs/[runId]/events/route.ts](../src/app/api/trips/%5Bid%5D/plan-runs/%5BrunId%5D/events/route.ts) | HTTP 接口层 | GET 以 Server-Sent Events 推送一次运行的进度，按 Last-Event-ID（或回答后新连接的 `?after=`）补发漏掉的事件。 |
 | [src/app/api/trips/[id]/plan-runs/[runId]/answer/route.ts](../src/app/api/trips/%5Bid%5D/plan-runs/%5BrunId%5D/answer/route.ts) | HTTP 接口层 | POST 回答运行正在等的问题（选项或「你来定」），交给 plan-run-handler，成功后运行在后台恢复（202）。 |
+| [src/app/api/captcha/challenge/route.ts](../src/app/api/captcha/challenge/route.ts) | HTTP 接口层 | 1.2247：GET 发一道 ALTCHA 题给计划页的验证弹窗（每个 IP 每小时 60 道）；没设 `ALTCHA_HMAC_KEY` 时 404。 |
 | [src/app/api/trips/[id]/plan/route.ts](../src/app/api/trips/%5Bid%5D/plan/route.ts) | HTTP 接口层 | GET 返回旅程最新的计划版本（是否过期）和最近一次运行。 |
 | [src/app/api/trips/[id]/plan/pdf/route.ts](../src/app/api/trips/%5Bid%5D/plan/pdf/route.ts) | HTTP 接口层 | POST 读取访客 cookie，把 PDF 请求交给进程内的导出服务。 |
 | [src/app/api/trips/[id]/plan/getting-there/route.ts](../src/app/api/trips/%5Bid%5D/plan/getting-there/route.ts) | HTTP 接口层 | 1.2107：POST 计划页补填出发地（和交通方式），装配旅程服务、运行 repository 和天地图交通依赖，交给 getting-there。；1.2115 起也接受只补交通方式 |
@@ -401,6 +402,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/trip-plan/catalog-photo-figure.module.css](../src/components/trip-plan/catalog-photo-figure.module.css) | 表现层样式 | 小图宽度（景点 112px、菜 80px，窄屏更小）、4:3 裁切、圆角和署名字号。 |
 | [src/components/trip-plan/plan-dates-picker.tsx](../src/components/trip-plan/plan-dates-picker.tsx) | 表现层 | 2026-11-21 计划页「补填出发日期」：已知天数选一天、否则选一段，写明会重新生成并锁定，成功后交回新交接 |
 | [src/components/trip-plan/plan-dates-picker.module.css](../src/components/trip-plan/plan-dates-picker.module.css) | 表现层样式 | 补填日期的按钮、日历（Meri 的绿色）和确认区 |
+| [src/components/trip-plan/plan-captcha.tsx](../src/components/trip-plan/plan-captcha.tsx) | 表现层 | 1.2247：同一个 IP 当天第二次生成计划前的验证弹窗（居中、遮住计划页），只在这里按需加载 `altcha` 组件（中英文），勾选通过后把解交回计划页自动开始。 |
 | [src/components/trip-plan/plan-draft.module.css](../src/components/trip-plan/plan-draft.module.css) | 样式 | 行程草稿的统计胶囊、时段时间轴、锚点、出处展开、提示卡和骨架加载。 |
 | [src/components/trip-plan/plan-memories.tsx](../src/components/trip-plan/plan-memories.tsx) | 表现层 | 「Meri 记得」：交接提取的偏好、用户在计划页添加的偏好和回答计划问题得到的偏好（后者算作已用于本次计划），添加面板复用 PreferenceSheet；新偏好不触发重新规划。U1：列表、输入框和建议改用共用的 `PreferenceMemory`，这里只留计划页自己的说明（没抽到、下次调整才用上）。 |
 | [src/components/preferences/preference-memory.tsx](../src/components/preferences/preference-memory.tsx) | 表现层 | U1：「Meri 记得」共用组件（Workspace 和计划页）：已记住的实心标签可删、自由输入框、虚线带 ＋ 的建议（点了才存）；列表由上层持有。 |
@@ -408,7 +410,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/components/preferences/preference-suggestions.ts](../src/components/preferences/preference-suggestions.ts) | 前端模型 | U1：建议清单（中英文、类型、节奏方向），去掉已记住的。 |
 | [src/components/preferences/preference-suggestions.test.ts](../src/components/preferences/preference-suggestions.test.ts) | 测试 | 每条有类型、「节奏轻松」带 relaxed、已记住的不再建议。 |
 | [src/components/trip-plan/plan-preferences-model.ts](../src/components/trip-plan/plan-preferences-model.ts) | 表现层模型 | 调用偏好接口读取、添加、删除；常用选项按顺序对应类型。U1：`addPreference` 可以带 `{ kind, pace, source }`。 |
-| [src/components/trip-plan/plan-draft-model.ts](../src/components/trip-plan/plan-draft-model.ts) | 表现层模型 | 调用 plan-runs、回答与 plan 接口并映射错误；SSE 地址（可带 after）和事件解析（只认本次运行）；运行错误码到页面说明；按时段分组和列出有出处的事实。；第 2 步加三种上限失败（`daily_runs`、`daily_quota`、`paid_calls_paused`），不给重试；第 3 步加 `guest_runs`、`address_runs` |
+| [src/components/trip-plan/plan-draft-model.ts](../src/components/trip-plan/plan-draft-model.ts) | 表现层模型 | 调用 plan-runs、回答与 plan 接口并映射错误；SSE 地址（可带 after）和事件解析（只认本次运行）；运行错误码到页面说明；按时段分组和列出有出处的事实。；第 2 步加三种上限失败（`daily_runs`、`daily_quota`、`paid_calls_paused`），不给重试；第 3 步加 `guest_runs`、`address_runs`；1.2247 开始规划可带 ALTCHA 解（`X-Meri-Captcha`） |
 | [src/components/trip-plan/plan-progress-view.ts](../src/components/trip-plan/plan-progress-view.ts) | 表现层纯函数 | 把进度事件逐条推成页面状态：十个阶段（1.2106 起含查转场）的状态、计时起点、摘要和当前活动（调研按城市各一行，其他阶段只留最新一行），路线、已到的天、景点卡、照片、等待中的问题、等待时长和已回答的问题、结束状态；重复事件不改变状态；路线已定但未到的天；记下每站的核实结果（spot.checked）；1.2117 加每天的穿衣（`day.outfit`）；P1：`plans` 收集每版步骤清单 |
 | [src/components/trip-plan/plan-run-activity.tsx](../src/components/trip-plan/plan-run-activity.tsx) | 表现层 | 实时活动流：运行中的阶段转动 ✻、计时，⎿ 显示正在做什么；等待回答时显示「?」和标签、总计时停住；完成的阶段收成 ✓ 一行带数字和用时，调研、定位、路线（含问答）可展开明细；问题卡（选项、「你来定」，1.2018 起还有写自己想法的输入框）；中英文案。；1.2117 加「查 N 处天气」；W1：只有提问的那一行显示「?」（`askingStage`），回答后问题卡写「收到了」直到运行接上；P1：「Meri 的计划」一行（只在 plan-execute 出现），展开列出每一版清单、调整原因和并行的组 |
 | [src/components/trip-plan/plan-run-activity.module.css](../src/components/trip-plan/plan-run-activity.module.css) | 样式 | 活动流的终端式排版、等宽计时、⎿ 缩进行、等待标签、问题卡和选项按钮、减少动态效果时停止转动和动画、窄屏换行。 |
@@ -842,6 +844,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/flight/fixtures/variflight-flight-transfer-sha-dig-2026-12-21.txt](../src/platform/flight/fixtures/variflight-flight-transfer-sha-dig-2026-12-21.txt) | 测试数据 | 同日实测：`getFlightTransferInfo` 上海→迪庆，经成都中转（MU9181 + MU5780），没有价格，同一组航班重复 12-21、22、23 三天。 |
 | [src/platform/http/daily-budget.ts](../src/platform/http/daily-budget.ts) | 基础设施/限流 | 1.2111 从 rail-budget 抽出：按次付费或易被封的提供方共用的每日预算：一次一个请求、按间隔排队、按北京时间每天计数（存 `.cache`）、失败后暂停（可指定时长）。；1.2113 起上限按各自的单位计（12306 按请求、飞常准按分），每天第一次到上限打一条 warn 日志，写明服务、用了多少、上限多少和北京时间 0 点恢复；第 2 步加 `DailyMeter`：调用前看余额（`room`），调用后记账（`record`） |
 | [src/platform/http/daily-budget.test.ts](../src/platform/http/daily-budget.test.ts) | 测试 | 到每天上限只打一次日志、金额按服务自己的单位写；调用后才知道花费时先看余额再记账。 |
+| [src/platform/http/captcha.ts](../src/platform/http/captcha.ts) | 基础设施/限流 | 1.2247：自托管 ALTCHA（工作量证明，PBKDF2/SHA-256）：出题、验证（签名、过期 10 分钟、每个解只认一次）；密钥 `ALTCHA_HMAC_KEY`，不设就关；`X-Meri-Captcha` 请求头名。 |
+| [src/platform/http/captcha.test.ts](../src/platform/http/captcha.test.ts) | 测试 | 真题真解：解只能用一次、换密钥不认、过期不认。 |
 | [src/platform/http/client-address.ts](../src/platform/http/client-address.ts) | 基础设施/限流 | 第 3 步：访客的 IP，只认我们自己的代理写的请求头：x-real-ip，其次 x-forwarded-for 的最后一个（第一个客户端能伪造）；不信任 CDN 的请求头；本机没有时共用一个桶。 |
 | [src/platform/http/visitor-limits.ts](../src/platform/http/visitor-limits.ts) | 基础设施/限流 | 第 3 步：每个 IP 每小时调用 Kimi 的次数（11 个接口共用，默认 120）、每位访客每小时的聊天句数（默认 30），内存计数、重启清零；`kimiRequestRefusal` 超出时回 429 `too_many_requests`。 |
 | [src/platform/http/visitor-limits.test.ts](../src/platform/http/visitor-limits.test.ts) | 测试 | 同一个 IP 换 cookie、换接口都算、伪造的 x-forwarded-for 不起作用、一小时后恢复；访客的聊天句数只算聊天。 |

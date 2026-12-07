@@ -563,3 +563,51 @@
 /* A travel day fitted to its tickets (C2): when the traveller arrives or leaves, and what moved. */
 .ticketNote { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; color: #5c4a2c; background: #f6efe0; font-size: 13px; line-height: 1.55; }
 .ticketNote svg { flex: none; margin-top: 3px; color: #a07a35; }
+
+/* The ALTCHA check before a second plan of the day (2026-12-07): a pop-up in Meri's colours. */
+.captchaBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(23, 53, 44, .42);
+  backdrop-filter: blur(3px);
+}
+.captchaDialog {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(440px, 100%);
+  padding: 30px 28px 28px;
+  border: 1px solid var(--line, rgba(23, 53, 44, .14));
+  border-radius: 22px;
+  color: var(--ink, #17352c);
+  background: #fffdf8;
+  box-shadow: 0 24px 60px rgba(23, 53, 44, .28);
+  text-align: center;
+}
+.captchaIcon { color: var(--green, #4f836b); }
+.captchaDialog[data-tone="warn"] .captchaIcon { color: var(--accent, #c95f3d); }
+.captchaTitle { font-size: 20px; font-weight: 700; }
+.captchaBody { font-size: 14px; line-height: 1.7; color: var(--muted, #5d6f68); }
+.captchaPlaceholder { width: 100%; height: 68px; border-radius: 14px; background: #f4f8f6; }
+.captchaDialog altcha-widget {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 17px;
+  --altcha-max-width: 100%;
+  --altcha-padding: 18px 20px;
+  --altcha-border-width: 2px;
+  --altcha-border-color: var(--green, #4f836b);
+  --altcha-border-radius: 14px;
+  --altcha-color-base: #f4f8f6;
+  --altcha-color-base-content: var(--ink, #17352c);
+  --altcha-color-primary: var(--green, #4f836b);
+  --altcha-color-success: var(--green, #4f836b);
+  --altcha-color-error: var(--accent, #c95f3d);
+  --altcha-checkbox-size: 28px;
+  --altcha-checkbox-border-width: 2px;
+  --altcha-checkbox-border-radius: 7px;
+}

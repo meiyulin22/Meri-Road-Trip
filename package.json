@@ -22,6 +22,8 @@
     "@radix-ui/react-popover": "^1.1.23",
     "12306-mcp": "0.3.10",
     "ai": "6.0.287",
+    "altcha": "3.8.0",
+    "altcha-lib": "2.10.0",
     "drizzle-orm": "^0.45.2",
     "embla-carousel-react": "^8.6.0",
     "geist": "^1.7.2",

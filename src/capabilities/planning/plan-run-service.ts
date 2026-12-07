@@ -84,14 +84,24 @@ export type PlanRunStart =
    * No run was started (step 2): today's runs are used up, Kimi's money is spent, or paid calls are off.
    * `previous` is the trip's last saved plan, shown instead of nothing (merlin, 2026-11-21).
    */
-  | { readonly status: "limited"; readonly reason: PlanRunLimit; readonly previous: PlanVersion | null };
+  | { readonly status: "limited"; readonly reason: PlanRunLimit; readonly previous: PlanVersion | null }
+  /**
+   * No run was started (ALTCHA, 2026-12-07): this address already started a run this Beijing day, so
+   * a new one needs a solved captcha; `failed` when one was sent and did not pass.
+   */
+  | { readonly status: "captcha_required"; readonly failed: boolean };
 
 export type PlanRunLimit = "daily_runs" | "daily_quota" | "paid_calls_paused"
   // Step 3: this visitor's runs today, or this address's in the last 24 hours, are used up.
   | "guest_runs" | "address_runs";
 
 /** Who asks for a run (step 3): the visitor's cookie and the address a trusted proxy reported. */
-export type PlanVisitor = { readonly guestId: string | null; readonly address: string | null };
+export type PlanVisitor = {
+  readonly guestId: string | null;
+  readonly address: string | null;
+  /** The solved ALTCHA payload the page sent, if any. */
+  readonly captcha?: string | null;
+};
 
 /**
  * The site's limits a new run must pass (step 2): runs a Beijing day, counted in the database, and
@@ -105,6 +115,11 @@ export type PlanRunLimits = {
   readonly guestRuns?: (guestId: string, since: string) => Promise<number>;
   /** Step 3: runs one address may start in 24 hours, counted in memory. */
   readonly runsPerAddress?: number;
+  /**
+   * ALTCHA (2026-12-07): an address's first new run of a Beijing day starts at once, later ones need
+   * a solved captcha. Absent when ALTCHA_HMAC_KEY is unset.
+   */
+  readonly captcha?: { readonly verify: (payload: string) => Promise<boolean> };
 };
 
 const day = 24 * 60 * 60 * 1_000;
@@ -261,6 +276,11 @@ export class PlanRunService {
       logger.info({ tripId, reason: limited }, "Plan run not started: a site limit is reached");
       return { status: "limited", reason: limited, previous: await this.deps.repository.findLatestVersion(tripId) };
     }
+    const captcha = await this.captchaFor(visitor);
+    if (captcha) {
+      logger.info({ tripId, failed: captcha.failed }, "Plan run not started: a captcha is needed");
+      return captcha;
+    }
 
     const run: PlanRun = {
       id: this.newId(), tripId, status: "running", handoff, handoffKey: key,
@@ -268,7 +288,7 @@ export class PlanRunService {
       plannerMode: this.deps.plannerMode?.() ?? "workflow",
     };
     await this.deps.repository.createRun(run);
-    if (visitor.address && this.deps.limits?.runsPerAddress) {
+    if (visitor.address && (this.deps.limits?.runsPerAddress || this.deps.limits?.captcha)) {
       addressRuns.set(visitor.address, [...this.recentRuns(visitor.address), { runId: run.id, at: this.now().getTime() }]);
     }
     activeRuns.set(run.id, { events: [], listeners: new Set() });
@@ -291,6 +311,16 @@ export class PlanRunService {
       && await limits.guestRuns(visitor.guestId, since) >= limits.runsPerGuest) return "guest_runs";
     if (visitor.address && limits.runsPerAddress && this.recentRuns(visitor.address).length >= limits.runsPerAddress) return "address_runs";
     return null;
+  }
+
+  /** The captcha answer when this address already started a run today and no solved captcha passes. */
+  private async captchaFor(visitor: PlanVisitor): Promise<{ status: "captcha_required"; failed: boolean } | null> {
+    const captcha = this.deps.limits?.captcha;
+    if (!captcha || !visitor.address) return null;
+    const today = new Date(beijingDayStart(this.now())).getTime();
+    if (!this.recentRuns(visitor.address).some(({ at }) => at >= today)) return null;
+    if (!visitor.captcha) return { status: "captcha_required", failed: false };
+    return await captcha.verify(visitor.captcha) ? null : { status: "captcha_required", failed: true };
   }
 
   /** An address's runs in the last 24 hours. */

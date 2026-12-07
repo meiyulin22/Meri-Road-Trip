@@ -41,11 +41,13 @@ export async function startPlanRun(
   handoff: PlanHandoff,
   signal: AbortSignal,
   fetcher: Fetcher = fetch,
+  /** A solved ALTCHA payload, when the server asked for one (2026-12-07). */
+  captcha?: string,
 ): Promise<PlanRunStartResponse> {
   const response = await fetcher(`${tripPath(tripId)}/plan-runs`, {
     method: "POST",
     cache: "no-store",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(captcha ? { "X-Meri-Captcha": captcha } : {}) },
     body: JSON.stringify(handoff),
     signal,
   });

@@ -1,4 +1,5 @@
 import { plannerModeOf } from "@/domain/plan/plan-run";
+import { siteCaptcha } from "@/platform/http/captcha";
 import { kimiRefusalNow } from "@/platform/llm/kimi-spend";
 import { logger } from "@/platform/observability/logger";
 import { providerLimits } from "@/platform/provider-limits";
@@ -32,5 +33,7 @@ export const planRunService = new PlanRunService({
     runsPerGuest: providerLimits.planRunsPerGuestPerDay,
     guestRuns: (guestId, since) => planRunRepository.countOwnerRunsStartedSince(guestId, since),
     runsPerAddress: providerLimits.planRunsPerIpPerDay,
+    // ALTCHA_HMAC_KEY: an address's second new run of a Beijing day needs a solved captcha.
+    ...(siteCaptcha() ? { captcha: siteCaptcha()! } : {}),
   },
 });

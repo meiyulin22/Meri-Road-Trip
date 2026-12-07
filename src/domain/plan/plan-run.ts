@@ -90,6 +90,8 @@ export const planRunStartResponseSchema = z.discriminatedUnion("status", [
       plan: readyPlanSchema,
     }).nullable().optional(),
   }),
+  // No run was started (2026-12-07): this address already started one today; solve the captcha first.
+  z.strictObject({ status: z.literal("captcha_required"), failed: z.boolean() }),
 ]);
 export type PlanRunStartResponse = z.output<typeof planRunStartResponseSchema>;
 

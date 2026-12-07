@@ -57,6 +57,7 @@ import { type PlanModule, PlanModuleChips } from "./plan-module-chips";
 import type { HotelOption } from "@/domain/plan/stays";
 import type { DayOutfit } from "@/domain/plan/outfit";
 import { PlanPdfExportHeading } from "./pdf-export/export-button";
+import { PlanCaptcha } from "./plan-captcha";
 import draftStyles from "./plan-draft.module.css";
 import styles from "./trip-plan.module.css";
 
@@ -249,7 +250,9 @@ const copy = {
 type Copy = (typeof copy)[Locale];
 
 type DraftState =
-  | { readonly kind: "starting" }
+  | { readonly kind: "starting"; readonly captcha?: string }
+  /** This address already made a plan today: solve the ALTCHA check, then the run starts (2026-12-07). */
+  | { readonly kind: "captcha"; readonly failed: boolean }
   | { readonly kind: "running"; readonly runId: string }
   | {
     readonly kind: "ready"; readonly plan: ReadyPlan; readonly progress: ProgressView | null;
@@ -263,11 +266,11 @@ type DraftState =
 // server also joins requests for the same handoff to one run.
 const inFlight = new Map<string, Promise<PlanRunStartResponse>>();
 
-function startFor(tripId: string, handoff: PlanHandoff): Promise<PlanRunStartResponse> {
-  const key = tripId + JSON.stringify(handoff);
+function startFor(tripId: string, handoff: PlanHandoff, captcha?: string): Promise<PlanRunStartResponse> {
+  const key = tripId + JSON.stringify(handoff) + (captcha ?? "");
   const running = inFlight.get(key);
   if (running) return running;
-  const request = startPlanRun(tripId, handoff, new AbortController().signal).finally(() => inFlight.delete(key));
+  const request = startPlanRun(tripId, handoff, new AbortController().signal, fetch, captcha).finally(() => inFlight.delete(key));
   inFlight.set(key, request);
   return request;
 }
@@ -318,10 +321,11 @@ export function PlanDraftSection({ tripId, handoff, heading, onPreferenceSaved =
   useEffect(() => {
     if (state.kind !== "starting") return;
     let active = true;
-    startFor(tripId, handoff)
+    startFor(tripId, handoff, state.captcha)
       .then((response) => {
         if (!active) return;
-        if (response.status === "ready") setState({ kind: "ready", plan: response.plan, progress: null });
+        if (response.status === "captcha_required") setState({ kind: "captcha", failed: response.failed });
+        else if (response.status === "ready") setState({ kind: "ready", plan: response.plan, progress: null });
         else if (response.status === "running") setState({ kind: "running", runId: response.runId });
         else if (response.status === "limited" && response.previous) {
           const { plan, createdAt, changed } = response.previous;
@@ -333,12 +337,22 @@ export function PlanDraftSection({ tripId, handoff, heading, onPreferenceSaved =
         if (active) setState({ kind: "failed", reason: error instanceof PlanDraftRequestError ? error.reason : "failed", progress: null });
       });
     return () => { active = false; };
+    // The captcha payload is read with the state it came in; a new one comes with a new "starting".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, handoff, state.kind, tripId]);
 
   const retry = () => { setState({ kind: "starting" }); setAttempt(attempt + 1); };
 
   function renderDraft() {
     if (state.kind === "starting") return <DraftLoading text={text} />;
+    if (state.kind === "captcha") {
+      return (
+        <>
+          <DraftLoading text={text} />
+          <PlanCaptcha locale={locale} failed={state.failed} onSolved={(captcha) => setState({ kind: "starting", captcha })} />
+        </>
+      );
+    }
     if (state.kind === "running") {
       return (
         <LiveRun key={state.runId} tripId={tripId} runId={state.runId} text={text} locale={locale}

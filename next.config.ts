@@ -37,12 +37,21 @@ const origin = assetOrigin();
  */
 const crossOriginFiles = ["/_next/static/:path*", "/_next/image", "/brand/:path*", "/backgrounds/:path*", "/companion/:path*", "/photos/:path*"];
 
+/** Public files that change only with a deploy: the red panda's art and the logo. */
+const longLivedFiles = ["/companion/:path*", "/brand/:path*"];
+
 const nextConfig: NextConfig = {
   assetPrefix: origin,
   env: { NEXT_PUBLIC_ASSET_ORIGIN: origin ?? "", NEXT_PUBLIC_ASSET_VERSION: assetVersion() },
   async headers() {
     if (!origin) return [];
-    return crossOriginFiles.map((source) => ({ source, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] }));
+    return [
+      ...crossOriginFiles.map((source) => ({ source, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
+      // Next serves public/ with max-age=0, so the CDN fetched the panda and logo again on every miss
+      // until its own rules ignored that (2026-12-06). These files change only with a deploy, whose
+      // `?v=` makes new URLs: the CDN may keep them a year, a browser an hour (the favicon has no `?v=`).
+      ...longLivedFiles.map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=31536000" }] })),
+    ];
   },
   images: {
     ...(origin ? { path: `${origin}/_next/image` } : {}),

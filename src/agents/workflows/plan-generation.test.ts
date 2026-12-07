@@ -37,7 +37,7 @@ function datesBetween(from: string, to: string): string[] {
   return dates;
 }
 
-function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits, plannerMode: PlannerMode = "workflow") {
+function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits, plannerMode: PlannerMode = "workflow", clock?: () => Date) {
   const repository = new InMemoryPlanRunRepository();
   const preferences: TripPreference[] = [];
   const lookups: string[] = [];
@@ -125,15 +125,16 @@ function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?
     plannerMode: () => plannerMode,
     newId: () => `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}`,
     timeLimitMs,
-    now: () => new Date("2026-11-19T08:00:00.000Z"),
+    now: clock ?? (() => new Date("2026-11-19T08:00:00.000Z")),
     ...(limits ? { limits } : {}),
   });
   return { repository, service, lookups, preferences };
 }
 
 /** A run that started: these tests set no site limits, so a start is never refused. */
-function begun(start: PlanRunStart): Exclude<PlanRunStart, { status: "limited" }> {
+function begun(start: PlanRunStart): Extract<PlanRunStart, { runId: string }> {
   if (start.status === "limited") throw new Error(`The run was refused: ${start.reason}`);
+  if (start.status === "captcha_required") throw new Error("The run asked for a captcha");
   return start;
 }
 
@@ -214,9 +215,8 @@ test("streams real progress city by city, stops the map at its first failure, an
 test("two requests at once share one run", async () => {
   const { repository, service } = setup();
   const [first, second] = await Promise.all([service.start(tripId, trip), service.start(tripId, trip)]);
-  assert.ok(first.status !== "limited" && second.status !== "limited");
-  assert.equal(first.runId, second.runId);
-  await followToEnd(service, repository, first.runId);
+  assert.equal(begun(first).runId, begun(second).runId);
+  await followToEnd(service, repository, begun(first).runId);
   assert.equal(repository.runs.size, 1);
 });
 
@@ -656,6 +656,37 @@ test("one visitor and one address get their own runs a day; a run that failed on
   await followToEnd(service, repository, second.runId);
   assert.equal(repository.runs.get(second.runId)?.status, "succeeded");
   assert.deepEqual(await service.start(otherTrip(4), trip, { guestId: "guest-c", address: "203.0.113.70" }), { status: "limited", reason: "address_runs", previous: null });
+});
+
+test("an address's second new run of a Beijing day needs a solved captcha, used once (ALTCHA)", async () => {
+  const otherTrip = (n: number) => `8c3f9f0e-6f4b-4d0a-9f55-${String(n + 20).padStart(12, "0")}`;
+  const runs = [[day(1, "s1", "s2"), day(2, "s3"), day(3, "s4")], [afternoon(day(4, "s1")), day(5, "s2")]];
+  // 16:00 in Beijing on 19 November.
+  let time = new Date("2026-11-19T08:00:00.000Z");
+  const used = new Set<string>();
+  const { repository, service } = setup({ planModel: { model: modelAnswering({ routes: [route, route, route], days: [...runs, ...runs, ...runs] }) } }, undefined, {
+    runsPerDay: 30, kimiRefusal: () => null,
+    captcha: { verify: async (payload) => payload === "solved" && !used.has(payload) && Boolean(used.add(payload)) },
+  }, "workflow", () => time);
+  const visitor = { guestId: "guest-e", address: "203.0.113.80" };
+  // The first run of the day needs none.
+  const first = begun(await service.start(otherTrip(1), trip, visitor));
+  await followToEnd(service, repository, first.runId);
+  // The second asks for one; a wrong one is refused and says so.
+  assert.deepEqual(await service.start(otherTrip(2), trip, visitor), { status: "captcha_required", failed: false });
+  assert.deepEqual(await service.start(otherTrip(2), trip, { ...visitor, captcha: "forged" }), { status: "captcha_required", failed: true });
+  assert.equal(repository.runs.size, 1);
+  // The same trip's saved plan comes back without one.
+  assert.equal((await service.start(otherTrip(1), trip, visitor)).status, "ready");
+  const second = begun(await service.start(otherTrip(2), trip, { ...visitor, captcha: "solved" }));
+  await followToEnd(service, repository, second.runId);
+  // A solved captcha starts one run only.
+  assert.deepEqual(await service.start(otherTrip(3), trip, { ...visitor, captcha: "solved" }), { status: "captcha_required", failed: true });
+  // 01:00 in Beijing the next day: the first run of the day is free again.
+  time = new Date("2026-11-19T17:00:00.000Z");
+  const third = begun(await service.start(otherTrip(3), trip, visitor));
+  await followToEnd(service, repository, third.runId);
+  assert.equal(repository.runs.size, 3);
 });
 
 test("a run that fails on Meri's side does not use up the address's runs", async () => {

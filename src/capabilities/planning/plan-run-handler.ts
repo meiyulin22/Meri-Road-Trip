@@ -14,6 +14,8 @@ export type PlanRunDependencies = {
   readonly service: Pick<PlanRunService, "start" | "latest" | "findRun" | "follow" | "answer">;
   /** The visitor's address as a trusted proxy reported it, for the per-address run limit (step 3). */
   readonly address?: string | null;
+  /** The solved ALTCHA payload the page sent beside the handoff, if any. */
+  readonly captcha?: string | null;
 };
 
 /** A comment line every 15 s keeps proxies from closing a quiet stream. */
@@ -57,7 +59,12 @@ export async function handlePlanRunPost(
     if (scope.status === "unsupported") {
       return noStore({ status: "unsupported", reason: scope.reason } satisfies PlanRunStartResponse);
     }
-    const started = await deps.service.start(tripId, handoff, { guestId: ownerGuestId, address: deps.address ?? null });
+    const started = await deps.service.start(tripId, handoff, {
+      guestId: ownerGuestId, address: deps.address ?? null, captcha: deps.captcha ?? null,
+    });
+    if (started.status === "captcha_required") {
+      return noStore({ status: "captcha_required", failed: started.failed } satisfies PlanRunStartResponse);
+    }
     if (started.status === "limited") {
       // The last saved plan rather than an empty page, with what changed since it was made.
       const previous = started.previous ? {

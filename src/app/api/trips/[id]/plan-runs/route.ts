@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { handlePlanRunPost } from "@/capabilities/planning/plan-run-handler";
 import { readGuestId } from "@/platform/identity/guest-identity";
+import { captchaHeader } from "@/platform/http/captcha";
 import { clientAddress } from "@/platform/http/client-address";
 import { kimiRequestRefusal } from "@/platform/http/visitor-limits";
 
@@ -31,5 +32,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     loadJourney: (id, owner) => journeyService.loadJourney(id, owner),
     service: planRunService,
     address: clientAddress(request),
+    captcha: request.headers.get(captchaHeader)?.slice(0, 8_000) || null,
   });
 }

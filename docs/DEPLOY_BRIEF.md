@@ -144,12 +144,26 @@ catalog) ships with the code.
 - After a deploy, CDN 刷新预热 can warm `https://static.geniussrecs.com/brand/meri-home-mountain.webp?v=<commit>`
   and the red panda files so a first visitor elsewhere in China does not wait for the 3 Mbps origin.
 
+### Captcha on Generate plan (ALTCHA, 1.2247)
+
+- Rule (agreed 2026-12-07): an IP's first new Generate plan run of the Beijing day starts at once; from the
+  second, the plan page shows a pop-up with an "I'm not a robot" box. The browser solves a proof-of-work
+  challenge (about 1–2 s), and the run starts by itself. A solution passes once. Runs that fail on Meri's
+  side do not count; a saved plan or a run in progress never asks. The count is in memory (a restart clears
+  it) and no IP goes to the database. `PLAN_RUNS_PER_IP_PER_DAY` still caps the IP behind it.
+- Self-hosted, no third party: `GET /api/captcha/challenge` (60 an IP an hour) and the check inside
+  `POST /api/trips/<id>/plan-runs`, which reads the solution from the `X-Meri-Captcha` header.
+- Switch: `ALTCHA_HMAC_KEY` in the server's `.env.local`, a long random secret made on the server and never
+  printed or committed: `echo "ALTCHA_HMAC_KEY=$(openssl rand -hex 32)" >> .env.local`. Unset, the captcha is off.
+  Changing it only voids challenges already handed out.
+- `altcha-lib` is a server dependency: after deploying a build that adds it, run `npm ci --omit=dev` (or install
+  that one package) on the server before restarting.
+
 ## 6. Code changes still needed before launch (not your scope unless merlin assigns them)
 
 - `src/platform/persistence/database/db.ts` uses node-postgres only for `localhost`/`127.0.0.1`; any other host
   goes to Neon's HTTP driver. A Postgres on another host (e.g. a Docker service name) needs this check widened.
   Then the four multi-step writes in the `transactions-todo` note can become real transactions.
-- Captcha (ALTCHA agreed) on Generate plan — not built.
 - Trains: VariFlight's `searchTrainTickets` is the default since 2026-11-22 (`RAIL_PROVIDER` unset or `variflight`); do not set `RAIL_PROVIDER=12306` on a server.
 - Kimi K2 goes offline end of December 2026: move `LLM_MODEL` to `kimi-k3.1-pro` with a check on the eval set.
 - Tianditu tile relay (`/api/map-tiles/…`) uses the server key; check it from the server once.
