@@ -1,4 +1,5 @@
 import { ArrowRight, UserRound } from "lucide-react";
+import { icpFilingNumber, icpLookupUrl } from "./site-filing";
 import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -125,6 +126,9 @@ export async function MeriAppShell() {
       />
 
       <div className={styles.landscape} aria-hidden="true" />
+      <footer className={styles.filing}>
+        <a href={icpLookupUrl} rel="noreferrer" target="_blank">{icpFilingNumber}</a>
+      </footer>
     </main>
   );
 }

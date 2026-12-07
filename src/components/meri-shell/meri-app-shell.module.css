@@ -146,6 +146,32 @@
 
 .composerError button:disabled { opacity: 0.55; cursor: wait; }
 
+.filing {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.filing a {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  color: rgb(255 255 255 / 0.92);
+  background: rgb(36 54 46 / 0.5);
+  text-decoration: none;
+}
+
+.filing a:hover,
+.filing a:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+}
+
 .landscape {
   position: absolute;
   z-index: 0;

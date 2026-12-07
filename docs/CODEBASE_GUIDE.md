@@ -277,7 +277,8 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | --- | --- | --- |
 | [src/components/meri-shell/home-entrance.tsx](../src/components/meri-shell/home-entrance.tsx) | 表现层 | Motion 首页分区入场动画，支持减少动态效果偏好；不是背景水彩显露动画。 |
 | [src/components/meri-shell/meri-app-shell.module.css](../src/components/meri-shell/meri-app-shell.module.css) | 表现层 | 首页背景、品牌、输入区、角色、布局及响应式样式。 |
-| [src/components/meri-shell/meri-app-shell.tsx](../src/components/meri-shell/meri-app-shell.tsx) | 表现层 | 首页服务端外壳，读取最近旅程、它们的封面照片（最多等 1.5 秒）和访客语言，组合「认识 Meri」按钮（深蓝胶囊加发光小太阳，进入 /intro 的唯一入口）、Profile、语言切换、品牌、标题（英文像素字体，中文用系统字体的普通 h1）、输入和 HomeEntrance。；C1：读取示范行程（读不到时不显示，记日志），有自己的旅程或有示范时显示卡片区 |
+| [src/components/meri-shell/meri-app-shell.tsx](../src/components/meri-shell/meri-app-shell.tsx) | 表现层 | 首页服务端外壳，读取最近旅程、它们的封面照片（最多等 1.5 秒）和访客语言，组合「认识 Meri」按钮（深蓝胶囊加发光小太阳，进入 /intro 的唯一入口）、Profile、语言切换、品牌、标题（英文像素字体，中文用系统字体的普通 h1）、输入和 HomeEntrance。；C1：读取示范行程（读不到时不显示，记日志），有自己的旅程或有示范时显示卡片区；2026-12-07：页面最底部居中显示 ICP 备案号（深色小胶囊），链接到工信部备案查询网站 |
+| [src/components/meri-shell/site-filing.ts](../src/components/meri-shell/site-filing.ts) | 表现层/配置 | 首页底部显示的 ICP 备案号和工信部查询网址（备案网站必须在首页底部显示并链接）。 |
 | [src/components/meri-shell/new-trip-composer-model.test.ts](../src/components/meri-shell/new-trip-composer-model.test.ts) | 测试（对应模块边界） | 验证空输入、提取/创建失败、保留输入、真实 Trip ID 导航及重试不重复创建。 |
 | [src/components/meri-shell/new-trip-composer-model.ts](../src/components/meri-shell/new-trip-composer-model.ts) | 表现层 | 首页 reducer 与请求模型：提取草稿、创建 Journey、处理 opening_failed 和导航。 |
 | [src/components/meri-shell/new-trip-composer.tsx](../src/components/meri-shell/new-trip-composer.tsx) | 表现层 | 首页客户端业务容器，组合 ChatComposer 展示组件，绑定阶段、错误、创建导航和 opening 重试操作。 |
