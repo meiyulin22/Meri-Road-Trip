@@ -38,4 +38,9 @@ export interface PlanRunRepository {
   findLatestVersion(tripId: string): Promise<PlanVersion | null>;
   /** Writes the version first, then the run; false when either row is gone. */
   fillPlanFacts(filled: FilledPlanFacts): Promise<boolean>;
+  /**
+   * The handoff a run goes on with after the traveller filled in trip facts before it started (1.2248),
+   * so the page's next request for that handoff finds this run; false when the run is gone.
+   */
+  updateRunHandoff(runId: string, handoff: PlanHandoff, handoffKey: string): Promise<boolean>;
 }

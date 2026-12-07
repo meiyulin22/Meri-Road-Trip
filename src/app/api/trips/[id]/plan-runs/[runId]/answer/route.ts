@@ -29,5 +29,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   return handlePlanAnswerPost(tripId, ownerGuestId, runId, body, {
     loadJourney: (id, owner) => journeyService.loadJourney(id, owner),
     service: planRunService,
+    // Trip facts filled in before the run starts are written to the journey (1.2248).
+    updateTripState: (id, owner, patch) => journeyService.updateTripState(id, owner, patch),
   });
 }

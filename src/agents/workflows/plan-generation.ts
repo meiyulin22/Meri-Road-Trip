@@ -37,6 +37,7 @@ import type { CityCatalog } from "@/domain/catalog/catalog-pick";
 import { type CityResearch, isGrounded, type SpotCard } from "@/domain/plan/spot-card";
 import { legPlaces, originPoint, type TransferLeg, transferLegs, travelChoiceOf } from "@/domain/plan/transfer-legs";
 import { transportAnswerOf } from "@/domain/plan/transport-question";
+import { missingTripFacts, tripFacts } from "@/domain/plan/trip-facts";
 import { railCityOfRegion } from "@/platform/rail/rail-names";
 import { stopVerdict } from "@/domain/plan/availability";
 import { closedStops, type Moved, moveClosedStops, stopChecks, verdictsFor } from "@/domain/plan/plan-repair";
@@ -88,8 +89,17 @@ export const routeResumeSchema = z.object({
   preference: z.custom<PlanPreference>().nullable(),
   /** The city a written answer says to leave out, checked against the trip (1.2018); older runs have none. */
   leaveOut: z.string().nullable().optional(),
+  /**
+   * The trip-facts step's answer (1.2248): the handoff with the facts the traveller filled in, already
+   * written to TripState, and which they were; absent when they left them all.
+   */
+  handoff: z.custom<PlanHandoff>().optional(),
+  facts: z.array(z.enum(tripFacts)).optional(),
 });
 export type RouteResume = z.infer<typeof routeResumeSchema>;
+
+/** The first step (1.2248): may pause to invite the trip facts the trip lacks, before anything is spent. */
+export const tripFactsStepId = "trip-facts";
 
 /** The step that may pause to ask "train too long, fly instead?" (1.2112); resumed with the same shape. */
 export const transferStepId = "transfer-legs";
@@ -152,6 +162,8 @@ export const maxRepairRounds = 2;
 const backupsPerCity = 2;
 
 export const runInput = z.object({ runId: z.string(), tripId: z.string(), handoff: z.custom<PlanHandoff>() });
+/** What a run starts with: whether to invite the missing trip facts, on a trip's first run only (1.2248). */
+export const runStart = runInput.extend({ askFacts: z.boolean().optional() });
 export const runState = z.object({
   runId: z.string(),
   tripId: z.string(),
@@ -164,6 +176,8 @@ export type RunState = z.infer<typeof runState>;
 
 /** Each step is one stage on the plan page. */
 export const stepStages = {
+  // Part of the first stage on the page: the pause for trip facts comes before the scope is read.
+  "trip-facts": "scope",
   "load-scope": "scope",
   "research-city": "research",
   "map-check": "map",
@@ -210,7 +224,7 @@ export function addUsage(total: PlanUsage, call: PlanUsage): PlanUsage {
  * step that is not a stage.
  */
 export function stageSummary(stepId: string, output: unknown): { stage: PlanStage; summary: Record<string, number> } | null {
-  if (!(stepId in stepStages)) return null;
+  if (!(stepId in stepStages) || stepId === tripFactsStepId) return null;
   const stage = stepStages[stepId as keyof typeof stepStages];
   switch (stage) {
     case "scope":
@@ -307,6 +321,39 @@ export function stageSummary(stepId: string, output: unknown): { stage: PlanStag
  * fixed order, and the plan-execute workflow (P1) runs the same steps in the order Kimi writes.
  */
 export function createPlanSteps(deps: PlanGenerationDependencies) {
+  /**
+   * The trip facts invitation (1.2248, merlin 2026-12-07): on a trip's first run, when it lacks dates,
+   * a starting point or a way of travelling, the run pauses before anything costs money and the plan
+   * page shows a pop-up with only those. Code decides; no model is asked. The answer comes back with the
+   * facts already written to TripState by the service, so every later step and the saved version use them.
+   */
+  const tripFactsStep = createStep({
+    id: tripFactsStepId,
+    inputSchema: runStart,
+    outputSchema: runInput,
+    suspendSchema: z.object({ question: planQuestionSchema }),
+    resumeSchema: routeResumeSchema,
+    execute: async ({ inputData, writer, suspend, suspendData, resumeData }) => {
+      const { runId, tripId, handoff } = inputData;
+      if (resumeData && suspendData) {
+        await writer.write({
+          type: "question.answered", questionId: suspendData.question.id, choice: null,
+          ...(resumeData.facts?.length ? { facts: resumeData.facts } : {}),
+        } satisfies PlanProgressEvent);
+        return { runId, tripId, handoff: resumeData.handoff ?? handoff };
+      }
+      const missing = inputData.askFacts ? missingTripFacts(handoff.tripState) : [];
+      if (missing.length === 0) return { runId, tripId, handoff };
+      const question: PlanQuestion = {
+        id: randomUUID(),
+        text: handoff.locale === "zh" ? "想让计划更细一点吗？" : "Want a more detailed plan?",
+        step: "trip-facts", facts: missing, options: [],
+      };
+      await writer.write({ type: "run.waiting", question } satisfies PlanProgressEvent);
+      return suspend({ question });
+    },
+  });
+
   const loadScope = createStep({
     id: "load-scope",
     inputSchema: runInput,
@@ -913,7 +960,7 @@ export function createPlanSteps(deps: PlanGenerationDependencies) {
   });
 
   return {
-    loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
+    tripFactsStep, loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
     driveStep, outfitsStep, staysStep, foodStep, photosStep, saveStep,
   };
 }
@@ -928,15 +975,16 @@ export type PlanSteps = ReturnType<typeof createPlanSteps>;
  */
 export function createPlanGenerationWorkflow(deps: PlanGenerationDependencies) {
   const {
-    loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
+    tripFactsStep, loadScope, researchCityStep, mapCheck, routeStep, transferStep, daysStep, verifyFactsStep, verifyRepairStep,
     driveStep, outfitsStep, staysStep, foodStep, photosStep, saveStep,
   } = createPlanSteps(deps);
   return createWorkflow({
     id: "plan-generation",
-    inputSchema: runInput,
+    inputSchema: runStart,
     outputSchema: z.object({ versionId: z.string(), version: z.number(), usage: z.custom<PlanRunUsage>() }),
     stateSchema: runState,
   })
+    .then(tripFactsStep)
     .then(loadScope)
     .foreach(researchCityStep, { concurrency: cityConcurrency })
     .then(mapCheck)
@@ -983,5 +1031,6 @@ export type PlanGenerationWorkflow = ReturnType<typeof createPlanGenerationWorkf
 
 /** The workflow's first state; load-scope fills in the scope. */
 export function initialPlanState(input: { runId: string; tripId: string; handoff: PlanHandoff }): RunState {
-  return { ...input, scope: null, deferred: [], pendingProvinces: [] };
+  const { runId, tripId, handoff } = input;
+  return { runId, tripId, handoff, scope: null, deferred: [], pendingProvinces: [] };
 }

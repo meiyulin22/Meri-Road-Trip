@@ -720,6 +720,14 @@ routing, and the workflow pauses until the traveller answers on the plan page.
   option names the city it leaves out and carries it as `leaveOut`, plus at most one option
   keeping every city. Options never add days or change dates (locked facts). Answering a
   leave-out option lets the resumed route drop exactly that city.
+- **Trip facts before anything is spent (1.2248).** The workflow's first step, `trip-facts`,
+  runs only when the run service starts a trip's first run (`askFacts`). If the trip lacks an
+  exact start date, an origin or a transport preference, it writes `run.waiting` with a question
+  carrying `facts` (the missing ones, no options) and suspends before research. The answer is
+  `{ questionId, facts }` or `{ questionId, choice: null }`; the service checks only asked facts
+  are filled and dates fit, writes them to TripState, updates the run's handoff and key, and
+  resumes `trip-facts` with the new handoff, so every later step plans with the filled facts.
+  Eval scripts and tests leave `inviteTripFacts` off, so they never pause here.
 - **Version pin.** `@mastra/pg` is pinned at 1.29.0, released with `@mastra/core` 1.74.0. Its
   1.30.0 declares support for core ≥1.68 but reads seven trace-query exports that core 1.74 does
   not have, and Next refused to build it. Upgrade both together.

@@ -4,6 +4,7 @@ import {
   plannerUnavailable,
   routeStepId,
   stageSummary,
+  tripFactsStepId,
   stepStages,
   type PlanGenerationWorkflow,
   type RouteResume,
@@ -22,7 +23,9 @@ import {
 } from "@/domain/plan/plan-progress";
 import type { LabelledAnswer } from "@/capabilities/planning/extract-plan-preferences";
 import { type PlanAnswer, type PlanFactField, planFactFields, type PlannerMode, type PlanRun, type PlanRunUsage, type PlanVersion } from "@/domain/plan/plan-run";
-import type { TripState } from "@/domain/trip-state/trip-state";
+import type { TripState, TripStatePatch } from "@/domain/trip-state/trip-state";
+import { filledTripFacts, type TripFactsAnswer, tripFactsPatch } from "@/domain/plan/trip-facts";
+import { checkPlanDates } from "./plan-dates";
 import { maxActivePreferences, maxPreferenceQuoteLength, paceFor, type PlanPreference } from "@/domain/plan/trip-preference";
 import { logger } from "@/platform/observability/logger";
 import { serializeError } from "@/platform/observability/serialize-error";
@@ -137,7 +140,8 @@ type WorkflowChunk = { type: string; payload?: unknown };
 
 /** A run starts once and resumes once for each answer, numbering its events on from the last. */
 type RunSegment =
-  | { readonly kind: "start" }
+  /** `askFacts`: the trip's first run, which may pause first to invite missing trip facts (1.2248). */
+  | { readonly kind: "start"; readonly askFacts?: boolean }
   | {
     readonly kind: "resume";
     /** The step that asked: the route, or the transport question (1.2112). */
@@ -147,7 +151,12 @@ type RunSegment =
     readonly activeMs: number;
   };
 
-export type PlanAnswerOutcome = "resumed" | "not_found" | "not_waiting" | "wrong_question";
+export type PlanAnswerOutcome = "resumed" | "not_found" | "not_waiting" | "wrong_question" | "invalid_answer";
+
+/** How an answer reaches the journey: trip facts are written to TripState as the visitor's own (1.2248). */
+export type PlanAnswerContext = {
+  readonly updateTripState?: (patch: TripStatePatch) => Promise<TripState>;
+};
 
 export type PlanRunServiceDependencies = {
   readonly repository: PlanRunRepository;
@@ -163,6 +172,11 @@ export type PlanRunServiceDependencies = {
   readonly newId?: () => string;
   readonly timeLimitMs?: number;
   readonly limits?: PlanRunLimits;
+  /**
+   * Whether a trip's first run invites the trip facts it lacks before it starts (1.2248). On for the
+   * site; off in tests and the evaluation scripts, which have no one to answer.
+   */
+  readonly inviteTripFacts?: boolean;
 };
 
 /**
@@ -292,7 +306,8 @@ export class PlanRunService {
       addressRuns.set(visitor.address, [...this.recentRuns(visitor.address), { runId: run.id, at: this.now().getTime() }]);
     }
     activeRuns.set(run.id, { events: [], listeners: new Set() });
-    void this.execute(run).catch((error: unknown) => {
+    // Only a trip's first run invites the missing trip facts: the traveller is asked once, not each time.
+    void this.execute(run, { kind: "start", askFacts: Boolean(this.deps.inviteTripFacts) && latest === null }).catch((error: unknown) => {
       logger.error({ runId: run.id, error: serializeError(error) }, "Plan run could not finish");
       activeRuns.delete(run.id);
     });
@@ -408,7 +423,7 @@ export class PlanRunService {
    * saved as a preference and the workflow goes on from the route, from its snapshot in
    * Postgres, also after a restart. Only one answer resumes a run.
    */
-  async answer(tripId: string, runId: string, answer: PlanAnswer): Promise<PlanAnswerOutcome> {
+  async answer(tripId: string, runId: string, answer: PlanAnswer, context: PlanAnswerContext = {}): Promise<PlanAnswerOutcome> {
     const run = await this.deps.repository.findRun(tripId, runId);
     if (!run) return "not_found";
     // Still working: the question may already be out while the check beside it finishes (W1).
@@ -429,12 +444,23 @@ export class PlanRunService {
     // The transport question offers options only: the train, the flight, or Meri's choice (1.2112).
     const step: QuestionStep = question.step ?? routeStepId;
     if ("text" in answer && step !== routeStepId) return "wrong_question";
+    // Trip facts take facts or nothing; no other question takes facts (1.2248).
+    const factsStep = step === tripFactsStepId;
+    if (factsStep ? !("facts" in answer) && !("choice" in answer && answer.choice === null) : "facts" in answer) return "wrong_question";
+    if ("facts" in answer && !this.factsFit(run, question, answer.facts)) return "invalid_answer";
     if (early) {
       // Set before any wait, so the pausing run sees it.
       answeredQuestions.set(runId, question.id);
-      const prepared = this.prepareAnswer(run, question, option, answer, step);
+      const prepared = this.prepareAnswer(run, question, option, answer, step, context);
       heldAnswers.set(runId, prepared);
-      await prepared;
+      try {
+        await prepared;
+      } catch (error) {
+        // Nothing was written: the question stays open for another try.
+        heldAnswers.delete(runId);
+        answeredQuestions.delete(runId);
+        throw error;
+      }
       // The run paused while the answer was being prepared and did not see it: go on from the pause.
       if (!activeRuns.has(runId) && takeHeld(runId)) return this.resumeFromPause(run, prepared);
       // Otherwise the run takes it when it pauses; see execute.
@@ -443,15 +469,31 @@ export class PlanRunService {
     // Claimed in the database, so a second answer or a second tab cannot resume it twice.
     if (!await this.deps.repository.moveRun(runId, "suspended", "running")) return "not_waiting";
     answeredQuestions.set(runId, question.id);
-    const prepared = await this.prepareAnswer(run, question, option, answer, step);
+    let prepared: PreparedAnswer;
+    try {
+      prepared = await this.prepareAnswer(run, question, option, answer, step, context);
+    } catch (error) {
+      // The facts could not be written: the run waits again for another try.
+      await this.deps.repository.moveRun(runId, "running", "suspended");
+      answeredQuestions.delete(runId);
+      throw error;
+    }
     await this.startResume(run, prepared, events);
     return "resumed";
+  }
+
+  /** Whether filled-in facts are ones the question asked for, and dates the trip can have. */
+  private factsFit(run: PlanRun, question: PlanQuestion, facts: TripFactsAnswer): boolean {
+    if (!filledTripFacts(facts).every((fact) => question.facts?.includes(fact))) return false;
+    return !facts.dates || checkPlanDates(facts.dates, run.handoff.tripState, run.handoff.referenceDate) === null;
   }
 
   /** The answer as the run resumes with it; a chosen or written preference is saved first. */
   private async prepareAnswer(
     run: PlanRun, question: PlanQuestion, option: PlanQuestion["options"][number] | null, answer: PlanAnswer, step: QuestionStep,
+    context: PlanAnswerContext = {},
   ): Promise<PreparedAnswer> {
+    if (step === tripFactsStepId) return this.prepareFacts(run, "facts" in answer ? answer.facts : {}, context);
     const answeredAt = this.now();
     let preference: PlanPreference | null = option && {
       id: this.newId(), label: option.label, kind: option.kind, pace: paceFor(option.kind, option.pace),
@@ -470,6 +512,22 @@ export class PlanRunService {
     }
     if (preference) await this.savePreference(run.tripId, preference);
     return { step, resume: { choice: option?.label ?? ("text" in answer ? answer.text : null), preference, leaveOut } };
+  }
+
+  /**
+   * Trip facts the traveller filled in (1.2248): written to TripState first, as the authority, then the
+   * run gets the handoff that matches, so the page's next request for it finds this run, and the run
+   * goes on with it. Leaving them all changes nothing.
+   */
+  private async prepareFacts(run: PlanRun, facts: TripFactsAnswer, context: PlanAnswerContext): Promise<PreparedAnswer> {
+    const filled = filledTripFacts(facts);
+    const none = { choice: null, preference: null, leaveOut: null };
+    if (filled.length === 0) return { step: tripFactsStepId, resume: none };
+    if (!context.updateTripState) throw new Error("Trip facts need a way to write the journey.");
+    const tripState = await context.updateTripState(tripFactsPatch(facts));
+    const handoff: PlanHandoff = { ...run.handoff, tripState };
+    await this.deps.repository.updateRunHandoff(run.id, handoff, handoffKey(handoff));
+    return { step: tripFactsStepId, resume: { ...none, handoff, facts: filled } };
   }
 
   /** A run waiting in Postgres goes on with an answer held while it worked, once it is claimed. */
@@ -560,12 +618,17 @@ export class PlanRunService {
         timedOut = true;
         void workflowRun.cancel();
       }, this.timeLimitMs);
-      const input = { runId: run.id, tripId: run.tripId, handoff: run.handoff };
+      const input = { runId: run.id, tripId: run.tripId, handoff: run.handoff,
+        ...(segment.kind === "start" && segment.askFacts ? { askFacts: true } : {}) };
       // A resumed run starts again at the step that asked; Mastra reads every earlier step from its snapshot.
       const stream = segment.kind === "start"
         ? workflowRun.stream({ inputData: input, initialState: initialPlanState(input) })
         // Plan-and-Execute asks from inside its one executing step (P1), which resumes the tool that asked.
-        : workflowRun.resumeStream({ step: run.plannerMode === "plan-execute" ? executeStepId : segment.step, resumeData: segment.resume });
+        // The trip-facts step comes before both planners, so it is resumed as itself (1.2248).
+        : workflowRun.resumeStream({
+          step: segment.step === tripFactsStepId ? tripFactsStepId : run.plannerMode === "plan-execute" ? executeStepId : segment.step,
+          resumeData: segment.resume,
+        });
       // Keyed by stage: the validation stage is two steps and a loop, but one line on the page.
       const stageStarts = new Map<PlanStage, number>();
       for await (const chunk of stream.fullStream as AsyncIterable<WorkflowChunk>) {

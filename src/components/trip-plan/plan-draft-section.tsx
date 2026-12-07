@@ -14,6 +14,8 @@ import { type DaySlot, type DriveLeg, legReach, type PlanDay, type PlanRoute, ty
 import type { TicketFit } from "@/domain/plan/ticket-fit";
 import { readyPlanSchema, type ReadyPlan } from "@/domain/plan/plan-draft-response";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
+import type { TripFactsAnswer } from "@/domain/plan/trip-facts";
+import { parseExactDays } from "@/domain/trip-state/trip-dates";
 import type { TransportPreference } from "@/domain/trip-draft/trip-draft";
 import type { PlanStage } from "@/domain/plan/plan-progress";
 import type { PlanFactField, PlanRunStartResponse } from "@/domain/plan/plan-run";
@@ -58,6 +60,8 @@ import type { HotelOption } from "@/domain/plan/stays";
 import type { DayOutfit } from "@/domain/plan/outfit";
 import { PlanPdfExportHeading } from "./pdf-export/export-button";
 import { PlanCaptcha } from "./plan-captcha";
+import dialogStyles from "./plan-dialog.module.css";
+import { PlanFactsDialog } from "./plan-facts-dialog";
 import draftStyles from "./plan-draft.module.css";
 import styles from "./trip-plan.module.css";
 
@@ -356,7 +360,9 @@ export function PlanDraftSection({ tripId, handoff, heading, onPreferenceSaved =
     if (state.kind === "running") {
       return (
         <LiveRun key={state.runId} tripId={tripId} runId={state.runId} text={text} locale={locale}
+          days={parseExactDays(handoff.tripState.duration)}
           onAnswered={onPreferenceSaved}
+          onHandoffChange={onHandoffChange}
           onDone={(plan, progress) => setState({ kind: "ready", plan, progress })}
           onFailed={(reason, progress) => setState({ kind: "failed", reason, progress })} />
       );
@@ -442,8 +448,12 @@ function PreviousPlanNotice({ limited, text, locale }: {
  * event id, so a dropped connection resumes where it stopped. When the run ends, the
  * saved version replaces the streamed days.
  */
-function LiveRun({ tripId, runId, text, locale, onDone, onFailed, onAnswered }: {
+function LiveRun({ tripId, runId, text, locale, days, onDone, onFailed, onAnswered, onHandoffChange }: {
   readonly onAnswered: () => void;
+  /** The trip's known length in days, for the trip-facts calendar (1.2248). */
+  readonly days: number | null;
+  /** Trip facts filled in before the run changed the journey: the tab keeps the run's new handoff. */
+  readonly onHandoffChange: (handoff: PlanHandoff) => void;
   readonly tripId: string;
   readonly runId: string;
   readonly text: Copy;
@@ -475,10 +485,12 @@ function LiveRun({ tripId, runId, text, locale, onDone, onFailed, onAnswered }: 
     return () => source.close();
   }, [after, runId, tripId]);
 
-  const answer = async (reply: QuestionAnswer) => {
+  const answer = async (reply: QuestionAnswer | { readonly facts: TripFactsAnswer }) => {
     if (!view.question) return;
-    await answerPlanQuestion(tripId, runId, { questionId: view.question.id, ...reply }, new AbortController().signal);
+    const handoff = await answerPlanQuestion(tripId, runId, { questionId: view.question.id, ...reply }, new AbortController().signal);
+    if (handoff) onHandoffChange(handoff);
     setAfter(view.lastSeq);
+    if ("facts" in reply) return;
     // Any answer but "you decide" is saved as a preference, so the list above refreshes.
     if (!("choice" in reply) || reply.choice !== null) onAnswered();
   };
@@ -507,7 +519,16 @@ function LiveRun({ tripId, runId, text, locale, onDone, onFailed, onAnswered }: 
   return (
     <section className={draftStyles.draft} aria-busy="true">
       <PlanRunActivity view={view} />
-      {view.question ? <PlanQuestionCard key={view.question.id} question={view.question} onAnswer={answer} /> : null}
+      {/* Pop-ups (2026-12-07, merlin): the trip-facts invitation before the run, and its questions on the way. */}
+      {view.question?.step === "trip-facts" ? (
+        <PlanFactsDialog key={view.question.id} question={view.question} locale={locale} days={days} onAnswer={answer} />
+      ) : view.question ? (
+        <div className={dialogStyles.backdrop}>
+          <div className={dialogStyles.question} role="dialog" aria-modal="true">
+            <PlanQuestionCard key={view.question.id} question={view.question} onAnswer={answer} dialog />
+          </div>
+        </div>
+      ) : null}
       {view.route ? <RouteStrip route={view.route} text={text} /> : null}
       {/* Where the map and the outfits will be, held while the run works (2026-11-22, merlin): they are
           drawn from the saved plan, so before it the page showed nothing there and looked stuck. */}

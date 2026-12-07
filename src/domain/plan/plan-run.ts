@@ -4,6 +4,7 @@ import { maxPreferenceQuoteLength, type PlanPreference } from "@/domain/plan/tri
 import type { TripState } from "@/domain/trip-state/trip-state";
 
 import { readyPlanSchema, type ReadyPlan } from "./plan-draft-response";
+import { tripFactsAnswerSchema } from "./trip-facts";
 import type { PlanHandoff } from "./plan-handoff";
 import { planRunErrorCodes, type PlanRunErrorCode } from "./plan-progress";
 
@@ -100,6 +101,8 @@ export type PlanRunStartResponse = z.output<typeof planRunStartResponseSchema>;
  * or, since 1.2018, the traveller's own words written in the question's box.
  */
 export const planAnswerSchema = z.union([
+  // The trip facts filled in before the run starts (1.2248); leaving them all is `choice: null`.
+  z.strictObject({ questionId: z.uuid(), facts: tripFactsAnswerSchema }),
   z.strictObject({ questionId: z.uuid(), choice: z.string().trim().min(1).max(40).nullable() }),
   z.strictObject({ questionId: z.uuid(), text: z.string().trim().min(1).max(maxPreferenceQuoteLength) }),
 ]);

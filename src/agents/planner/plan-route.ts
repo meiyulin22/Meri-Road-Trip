@@ -11,7 +11,10 @@ import {
   type RoutedPlan,
 } from "@/domain/plan/plan-draft";
 import type { PlanHandoff } from "@/domain/plan/plan-handoff";
-import { type PlanQuestion, planQuestionSchema } from "@/domain/plan/plan-progress";
+import { type PlanQuestion, planQuestionObject } from "@/domain/plan/plan-progress";
+
+/** A route question as the model or code writes it: two or three options. */
+const routeQuestionSchema = planQuestionObject.omit({ id: true }).refine(({ options }) => options.length >= 2);
 import { maxPreferenceLabelLength, preferenceKinds, wantsPackedPace, wantsRelaxedPace } from "@/domain/plan/trip-preference";
 import { placeNameStem } from "@/capabilities/destination/resolve-destination-place";
 import type { CityResearch, SpotCard } from "@/domain/plan/spot-card";
@@ -73,7 +76,7 @@ function checkedQuestion(
     const pace = option.kind === "pace" && (option.pace === "packed" || option.pace === "relaxed") ? option.pace : null;
     options.push({ ...option, pace, leaveOut: leaveOut ?? null });
   }
-  const parsed = planQuestionSchema.omit({ id: true }).safeParse({ ...answer, options });
+  const parsed = routeQuestionSchema.safeParse({ ...answer, options });
   if (!parsed.success) return null;
   const labels = parsed.data.options.map(({ label }) => label);
   return new Set(labels).size === labels.length ? parsed.data : null;
@@ -112,7 +115,7 @@ export function fallbackQuestion(
     ? (zh ? `${days}天去不了${count}座城，放弃哪一座？` : `${days} days cannot fit ${count} cities. Which one should go?`)
     : (zh ? `${days}天去${count}座城，几乎每天都在换地方。您想怎么安排？`
       : `${days} days for ${count} cities means moving almost every day. How would you like it?`);
-  const parsed = planQuestionSchema.omit({ id: true }).safeParse({ text, options });
+  const parsed = routeQuestionSchema.safeParse({ text, options });
   return parsed.success ? parsed.data : null;
 }
 

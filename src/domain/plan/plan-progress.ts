@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { maxPreferenceLabelLength, paceDirections, preferenceKinds } from "./trip-preference";
 import { planTools } from "./step-plan";
+import { tripFacts } from "./trip-facts";
 import { cityFoodSchema, cityStaySchema, dayOutfitSchema, placeImageSchema, planDaySchema, planRouteSchema, spotCardSchema, stopCheckSchema } from "./plan-draft-response";
 
 /**
@@ -52,14 +53,14 @@ export type PlanActivity = z.output<typeof planActivitySchema>;
 const cityStatus = z.enum(["ready", "partial", "unavailable", "deferred"]);
 
 /** The workflow steps that may pause to ask the traveller. */
-export const questionSteps = ["plan-route", "transfer-legs"] as const;
+export const questionSteps = ["plan-route", "transfer-legs", "trip-facts"] as const;
 export type QuestionStep = (typeof questionSteps)[number];
 
 /**
  * What the Plan Agent asks while routing, when the preferences leave a real choice open.
  * Each option says which kind of preference it expresses, so the answer is saved as one.
  */
-export const planQuestionSchema = z.strictObject({
+export const planQuestionObject = z.strictObject({
   id: z.uuid(),
   text: z.string().trim().min(1).max(120),
   /**
@@ -67,6 +68,11 @@ export const planQuestionSchema = z.strictObject({
    * transport question (1.2112), which takes no written answer. Older questions have none: the route.
    */
   step: z.enum(questionSteps).optional(),
+  /**
+   * The trip facts the run invites the traveller to add before it starts (1.2248): only the ones the
+   * trip lacks. Such a question has no options: it is answered with the facts, or left.
+   */
+  facts: z.array(z.enum(tripFacts)).min(1).optional(),
   options: z.array(z.strictObject({
     label: z.string().trim().min(1).max(maxPreferenceLabelLength),
     kind: z.enum(preferenceKinds),
@@ -74,7 +80,15 @@ export const planQuestionSchema = z.strictObject({
     pace: z.enum(paceDirections).nullable().optional(),
     /** The city this option leaves out, when choosing it means a smaller trip. Older questions have none. */
     leaveOut: z.string().min(1).nullable().optional(),
-  })).min(2).max(3),
+  })).max(3),
+});
+
+/** A question as sent: two or three options, except the trip-facts invitation, which lists facts instead. */
+export const planQuestionSchema = planQuestionObject.superRefine((question, context) => {
+  const facts = question.step === "trip-facts";
+  if (facts ? !question.facts || question.options.length > 0 : question.options.length < 2 || question.facts) {
+    context.addIssue({ code: "custom", message: "A trip-facts question lists facts; any other has two or three options." });
+  }
 });
 export type PlanQuestion = z.output<typeof planQuestionSchema>;
 
@@ -137,7 +151,11 @@ export const planProgressEventSchema = z.discriminatedUnion("type", [
   /** The run is paused until the traveller answers; it is saved and survives a restart. */
   z.strictObject({ type: z.literal("run.waiting"), question: planQuestionSchema }),
   /** The traveller's choice, or null for "you decide"; the run goes on from the route. */
-  z.strictObject({ type: z.literal("question.answered"), questionId: z.uuid(), choice: z.string().min(1).nullable() }),
+  z.strictObject({
+    type: z.literal("question.answered"), questionId: z.uuid(), choice: z.string().min(1).nullable(),
+    /** The trip facts the traveller filled in (1.2248); none when they left them. */
+    facts: z.array(z.enum(tripFacts)).optional(),
+  }),
   z.strictObject({
     type: z.literal("run.finished"),
     status: z.enum(planRunEndings),

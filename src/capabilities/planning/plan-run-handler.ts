@@ -2,7 +2,7 @@ import { TripStateNotFoundError } from "@/capabilities/journey/journey-errors";
 import { planScope } from "@/domain/plan/plan-draft";
 import { planHandoffSchema } from "@/domain/plan/plan-handoff";
 import { planAnswerSchema, type LatestPlanResponse, type PlanRunStartResponse } from "@/domain/plan/plan-run";
-import type { TripState } from "@/domain/trip-state/trip-state";
+import type { TripState, TripStatePatch } from "@/domain/trip-state/trip-state";
 import { TripNotFoundError } from "@/domain/trip/trip-errors";
 import { logger } from "@/platform/observability/logger";
 import { serializeError } from "@/platform/observability/serialize-error";
@@ -14,6 +14,8 @@ export type PlanRunDependencies = {
   readonly service: Pick<PlanRunService, "start" | "latest" | "findRun" | "follow" | "answer">;
   /** The visitor's address as a trusted proxy reported it, for the per-address run limit (step 3). */
   readonly address?: string | null;
+  /** Writes trip facts the traveller filled in before the run started (1.2248). */
+  readonly updateTripState?: (tripId: string, ownerGuestId: string, patch: TripStatePatch) => Promise<TripState>;
   /** The solved ALTCHA payload the page sent beside the handoff, if any. */
   readonly captcha?: string | null;
 };
@@ -104,10 +106,19 @@ export async function handlePlanAnswerPost(
   if (!parsed.success) return failure(400, "invalid_answer", "The answer is invalid.");
   try {
     await deps.loadJourney(tripId, ownerGuestId);
-    const outcome = await deps.service.answer(tripId, runId, parsed.data);
+    const updateTripState = deps.updateTripState;
+    const outcome = await deps.service.answer(tripId, runId, parsed.data, {
+      ...(updateTripState ? { updateTripState: (patch: TripStatePatch) => updateTripState(tripId, ownerGuestId, patch) } : {}),
+    });
     if (outcome === "not_found") return failure(404, "run_not_found", "Plan run not found.");
     if (outcome === "not_waiting") return failure(409, "not_waiting", "This plan is not waiting for an answer.");
     if (outcome === "wrong_question") return failure(409, "wrong_question", "This answer does not match the question.");
+    if (outcome === "invalid_answer") return failure(400, "invalid_answer", "These trip facts cannot be used.");
+    // Trip facts changed the journey: the page keeps the run's new handoff from now on (1.2248).
+    if ("facts" in parsed.data) {
+      const run = await deps.service.findRun(tripId, runId);
+      return noStore({ status: "running", runId, ...(run ? { handoff: run.handoff } : {}) }, 202);
+    }
     return noStore({ status: "running", runId }, 202);
   } catch (error) {
     if (isNotFound(error)) return notFound();

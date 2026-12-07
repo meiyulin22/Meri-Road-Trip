@@ -63,31 +63,12 @@ const choiceIcon = { drive: Car, train: TrainFront, flight: Plane, auto: Sparkle
 type SearchStatus = "idle" | "searching" | "results" | "empty" | "error";
 
 /**
- * Filling in where the traveller starts, inside the setting-off card (1.2107): a place picked
- * from Tianditu's suggestions, as in the Workspace, so it is always on the map; and, when the
- * trip did not say, how to travel. Confirming sends both once and shows the new estimate. Since
- * 1.2115 a trip that has its origin but no way of travelling gets the choices alone: the traveller
- * cannot go back to the Workspace to set it.
+ * Tianditu's place suggestions for what the traveller types, as in the Workspace's origin field: a
+ * quarter second after typing stops, none once a place is picked. Shared with the trip-facts pop-up (1.2248).
  */
-export function PlanOriginPicker({ tripId, locale, askOrigin = true, askChoice, onFilled }: {
-  readonly tripId: string;
-  readonly locale: Locale;
-  /** The plan has no origin yet, so the place search is shown; false offers only the choices. */
-  readonly askOrigin?: boolean;
-  /** The trip did not say how to travel, so the four choices are offered. */
-  readonly askChoice: boolean;
-  readonly onFilled: (filled: { readonly handoff: PlanHandoff; readonly plan: ReadyPlan }) => void;
-}) {
-  const text = copy[locale];
-  const listId = useId();
-  const [query, setQuery] = useState("");
+export function usePlaceSuggestions(query: string, picked: LocationSuggestion | null) {
   const [suggestions, setSuggestions] = useState<readonly LocationSuggestion[]>([]);
   const [status, setStatus] = useState<SearchStatus>("idle");
-  const [picked, setPicked] = useState<LocationSuggestion | null>(null);
-  const [choice, setChoice] = useState<TravelChoice>("auto");
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<GettingThereFailure | null>(null);
-
   // The same suggestions as the Workspace's origin field, a quarter second after typing stops.
   useEffect(() => {
     const searchQuery = normalizeSuggestionQuery(query);
@@ -116,6 +97,39 @@ export function PlanOriginPicker({ tripId, locale, askOrigin = true, askChoice, 
     };
   }, [picked, query]);
 
+  const clear = () => {
+    setSuggestions([]);
+    setStatus("idle");
+  };
+  return { suggestions, status, clear };
+}
+
+/**
+ * Filling in where the traveller starts, inside the setting-off card (1.2107): a place picked
+ * from Tianditu's suggestions, as in the Workspace, so it is always on the map; and, when the
+ * trip did not say, how to travel. Confirming sends both once and shows the new estimate. Since
+ * 1.2115 a trip that has its origin but no way of travelling gets the choices alone: the traveller
+ * cannot go back to the Workspace to set it.
+ */
+export function PlanOriginPicker({ tripId, locale, askOrigin = true, askChoice, onFilled }: {
+  readonly tripId: string;
+  readonly locale: Locale;
+  /** The plan has no origin yet, so the place search is shown; false offers only the choices. */
+  readonly askOrigin?: boolean;
+  /** The trip did not say how to travel, so the four choices are offered. */
+  readonly askChoice: boolean;
+  readonly onFilled: (filled: { readonly handoff: PlanHandoff; readonly plan: ReadyPlan }) => void;
+}) {
+  const text = copy[locale];
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<LocationSuggestion | null>(null);
+  const [choice, setChoice] = useState<TravelChoice>("auto");
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<GettingThereFailure | null>(null);
+
+  const { suggestions, status, clear } = usePlaceSuggestions(query, picked);
+
   const ready = askOrigin ? picked !== null : askChoice;
   const confirm = async () => {
     if (!ready || saving) return;
@@ -137,7 +151,7 @@ export function PlanOriginPicker({ tripId, locale, askOrigin = true, askChoice, 
           <MapPin aria-hidden="true" size={13} />
           <strong>{picked.name}</strong>
           {picked.region ? <small>{picked.region}</small> : null}
-          <button type="button" onClick={() => { setPicked(null); setQuery(""); setStatus("idle"); }} disabled={saving} aria-label={text.change}>
+          <button type="button" onClick={() => { setPicked(null); setQuery(""); clear(); }} disabled={saving} aria-label={text.change}>
             <X aria-hidden="true" size={13} />
           </button>
         </span>
@@ -146,12 +160,12 @@ export function PlanOriginPicker({ tripId, locale, askOrigin = true, askChoice, 
           <Search aria-hidden="true" size={14} />
           <input value={query} placeholder={text.placeholder} aria-label={text.label} role="combobox"
             aria-expanded={status === "results"} aria-controls={listId} aria-autocomplete="list"
-            onChange={(event) => { setQuery(event.target.value); if (!normalizeSuggestionQuery(event.target.value)) setStatus("idle"); }} />
+            onChange={(event) => { setQuery(event.target.value); if (!normalizeSuggestionQuery(event.target.value)) clear(); }} />
           {status === "results" ? (
             <ul id={listId} role="listbox" className={draftStyles.originList}>
               {suggestions.map((suggestion, index) => (
                 <li key={`${suggestion.name}-${suggestion.region ?? ""}-${index}`} role="option" aria-selected={false}>
-                  <button type="button" onClick={() => { setPicked(suggestion); setSuggestions([]); setStatus("idle"); }}>
+                  <button type="button" onClick={() => { setPicked(suggestion); clear(); }}>
                     <strong>{suggestion.name}</strong>{suggestion.region ? <small>{suggestion.region}</small> : null}
                   </button>
                 </li>

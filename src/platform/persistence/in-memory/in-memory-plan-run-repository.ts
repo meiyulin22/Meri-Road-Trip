@@ -1,4 +1,5 @@
 import type { PlanProgressEnvelope } from "@/domain/plan/plan-progress";
+import type { PlanHandoff } from "@/domain/plan/plan-handoff";
 import type { PlanRun, PlanRunFinish, PlanVersion } from "@/domain/plan/plan-run";
 import type { FilledPlanFacts, PlanRunRepository } from "@/platform/persistence/plan-run-repository";
 
@@ -69,6 +70,13 @@ export class InMemoryPlanRunRepository implements PlanRunRepository {
     if (index < 0 || !run) return false;
     this.versions[index] = { ...this.versions[index], tripState: filled.tripState, plan: filled.plan };
     this.runs.set(run.id, { ...run, handoff: filled.handoff, handoffKey: filled.handoffKey });
+    return true;
+  }
+
+  async updateRunHandoff(runId: string, handoff: PlanHandoff, handoffKey: string): Promise<boolean> {
+    const run = this.runs.get(runId);
+    if (!run) return false;
+    this.runs.set(runId, { ...run, handoff, handoffKey });
     return true;
   }
 }

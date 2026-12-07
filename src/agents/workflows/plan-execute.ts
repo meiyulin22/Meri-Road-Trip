@@ -34,7 +34,7 @@ import {
   plannerUnavailable,
   type RouteResult,
   routeResumeSchema,
-  runInput,
+  runStart,
   runState,
   type RunState,
   stageSummary,
@@ -475,10 +475,11 @@ export function createPlanExecuteWorkflow(deps: PlanGenerationDependencies) {
 
   return createWorkflow({
     id: "plan-execute",
-    inputSchema: runInput,
+    inputSchema: runStart,
     outputSchema: z.object({ versionId: z.string(), version: z.number(), usage: z.custom<PlanRunUsage>() }),
     stateSchema: runState,
   })
+    .then(steps.tripFactsStep)
     .then(steps.loadScope)
     .foreach(steps.researchCityStep, { concurrency: cityConcurrency })
     .then(steps.mapCheck)

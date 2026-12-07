@@ -218,3 +218,10 @@ button.toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2
   .summary { white-space: normal; }
   .toggle { flex-wrap: wrap; row-gap: 0; }
 }
+
+/* The same question as a pop-up over the plan page (2026-12-07): bigger, so it is the first thing seen. */
+.question[data-dialog="true"] { gap: 14px; border-color: var(--line); }
+.question[data-dialog="true"] .questionEyebrow { font-size: 12px; }
+.question[data-dialog="true"] .questionText { font-size: 19px; line-height: 1.5; }
+.question[data-dialog="true"] .option { padding: 11px 18px; font-size: 15px; }
+.question[data-dialog="true"] .ownInput, .question[data-dialog="true"] .ownSend { padding: 10px 14px; font-size: 14px; }

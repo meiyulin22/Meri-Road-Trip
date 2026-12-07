@@ -301,6 +301,35 @@ test("answers a waiting run's question, and refuses answers it cannot take", asy
   assert.equal(planRunEventsUrl(tripId, runId), `/api/trips/${tripId}/plan-runs/${runId}/events`);
 });
 
+test("trip facts filled in before a run are written to the journey, and the page gets the run's new handoff (1.2248)", async () => {
+  const questionId = "00000000-0000-4000-8000-000000000004";
+  const facts = { dates: { startDate: "2026-12-20", endDate: null }, transport: "train" as const };
+  const written: unknown[] = [];
+  const next = { ...handoff, tripState: { ...tripState, transportPreference: { state: "known" as const, value: "train" as const, source: "user" as const } } };
+  const returned = await answerPlanQuestion(tripId, runId, { questionId, facts }, new AbortController().signal, async (_url, init) =>
+    handlePlanAnswerPost(tripId, "owner-id", runId, JSON.parse(String(init?.body)), {
+      ...deps({
+        async answer(_id, _run, answer, context) {
+          assert.deepEqual(answer, { questionId, facts });
+          await context?.updateTripState?.({ transportPreference: next.tripState.transportPreference });
+          return "resumed";
+        },
+        async findRun() {
+          return { id: runId, tripId, handoff: next } as unknown as PlanRun;
+        },
+      }),
+      async updateTripState(id, owner, patch) {
+        written.push([id, owner, patch]);
+        return next.tripState;
+      },
+    }));
+  assert.deepEqual(written, [[tripId, "owner-id", { transportPreference: next.tripState.transportPreference }]]);
+  assert.deepEqual(returned?.tripState.transportPreference, next.tripState.transportPreference);
+  // Facts that cannot be used are refused with 400, and the run keeps waiting.
+  const refused = await handlePlanAnswerPost(tripId, "owner-id", runId, { questionId, facts }, deps({ answer: async () => "invalid_answer" }));
+  assert.equal(refused.status, 400);
+});
+
 test("the live view stops its clock while waiting for an answer and remembers the answer", () => {
   const question = { id: "00000000-0000-4000-8000-000000000003", text: "山水还是古城？",
     options: [{ label: "山水", kind: "interests" as const }, { label: "古城", kind: "interests" as const }] };

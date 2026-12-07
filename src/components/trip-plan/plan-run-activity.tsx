@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/locale-context";
 import type { Locale } from "@/domain/locale/locale";
 import type { PlanActivity, PlanQuestion, PlanStage, QuestionStep } from "@/domain/plan/plan-progress";
+import type { TripFact } from "@/domain/plan/trip-facts";
 import type { PlanTool } from "@/domain/plan/step-plan";
 
 import type { ProgressView, StageView } from "./plan-progress-view";
@@ -29,6 +30,9 @@ const copy = {
     stopped: "Planning stopped",
     waiting: "Waiting for your answer",
     answered: (question: string, choice: string | null) => `${question} → ${choice ?? "left to Meri"}`,
+    factsAnswered: (facts: readonly TripFact[]) => facts.length
+      ? `Added ${facts.map((fact) => ({ dates: "dates", origin: "starting point", transport: "way of travelling" })[fact]).join(", ")}`
+      : "Planned without extra trip details",
     stages: {
       scope: "Read the trip", research: "Research spots", map: "Locate on Tianditu", planner: "Meri's plan", route: "Plan the route", transfers: "Between cities",
       days: "Choose each day's spots", verify: "Check opening and booking", drive: "Getting around", outfit: "Dress for the weather", stays: "Places to stay", food: "Where to eat", photos: "Pick day photos", save: "Save the plan",
@@ -101,6 +105,9 @@ const copy = {
     stopped: "规划中止",
     waiting: "等你回答",
     answered: (question: string, choice: string | null) => `${question} → ${choice ?? "交给 Meri 决定"}`,
+    factsAnswered: (facts: readonly TripFact[]) => facts.length
+      ? `补充了${facts.map((fact) => ({ dates: "出发日期", origin: "出发地", transport: "交通方式" })[fact]).join("、")}`
+      : "先不补充，按大概来排",
     stages: {
       scope: "读取行程范围", research: "调研景点", map: "天地图定位", planner: "Meri 的计划", route: "规划路线", transfers: "查转场",
       days: "按天选景点", verify: "核实开放与预约", drive: "查交通", outfit: "搭配穿衣", stays: "找住处", food: "找吃的", photos: "配图", save: "保存计划",
@@ -322,6 +329,9 @@ function stageDetails(stage: PlanStage, view: ProgressView, text: Copy): string[
   const answered = (step: QuestionStep) => view.answers.filter((answer) => answer.step === step)
     .map(({ question, choice }) => text.answered(question, choice));
   if (stage === "transfers") return answered("transfer-legs");
+  if (stage === "scope") {
+    return view.answers.filter(({ step }) => step === "trip-facts").map(({ facts }) => text.factsAnswered(facts ?? []));
+  }
   if (stage === "route" && view.route) {
     return [
       ...answered("plan-route"),
@@ -349,6 +359,7 @@ const questionCopy = {
 /** An option's label, null to let Meri decide, or the traveller's own words (1.2018). */
 /** The stage whose step asked: the route, or the transport legs (1.2112). */
 export function askingStage(question: Pick<PlanQuestion, "step">): PlanStage {
+  if (question.step === "trip-facts") return "scope";
   return question.step === "transfer-legs" ? "transfers" : "route";
 }
 
@@ -359,9 +370,11 @@ export type QuestionAnswer = { readonly choice: string | null } | { readonly tex
  * answer resumes the run; the answer is kept as a preference. Shown again after a refresh until
  * answered. The transport question (1.2112) takes options only, so it has no box for words.
  */
-export function PlanQuestionCard({ question, onAnswer }: {
+export function PlanQuestionCard({ question, onAnswer, dialog = false }: {
   readonly question: PlanQuestion;
   readonly onAnswer: (answer: QuestionAnswer) => Promise<void>;
+  /** Shown as a pop-up over the plan page (2026-12-07): larger text and buttons. */
+  readonly dialog?: boolean;
 }) {
   const locale = useLocale();
   const text = questionCopy[locale];
@@ -380,7 +393,7 @@ export function PlanQuestionCard({ question, onAnswer }: {
   };
   const choose = (choice: string | null) => send({ choice });
   return (
-    <section className={styles.question} aria-labelledby={`question-${question.id}`}>
+    <section className={styles.question} data-dialog={dialog || undefined} aria-labelledby={`question-${question.id}`}>
       <span className={styles.questionEyebrow}>{text.eyebrow}</span>
       <p className={styles.questionText} id={`question-${question.id}`}>{question.text}</p>
       <div className={styles.options}>

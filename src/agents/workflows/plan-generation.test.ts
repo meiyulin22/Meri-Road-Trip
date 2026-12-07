@@ -5,7 +5,7 @@ import { Mastra } from "@mastra/core";
 import { InMemoryStore } from "@mastra/core/storage";
 
 import { afternoon, dali, day, fiveDays, handoff, lijiang, modelAnswering } from "@/agents/planner/plan-test-fixtures";
-import { beijingDayStart, changedPlanFacts, type PlanRunLimits, type PlanRunStart, PlanRunService, workingMs } from "@/capabilities/planning/plan-run-service";
+import { beijingDayStart, changedPlanFacts, handoffKey, type PlanRunLimits, type PlanRunServiceDependencies, type PlanRunStart, PlanRunService, workingMs } from "@/capabilities/planning/plan-run-service";
 import type { PlanProgressEnvelope } from "@/domain/plan/plan-progress";
 import type { CityResearch } from "@/domain/plan/spot-card";
 import type { PlannerMode } from "@/domain/plan/plan-run";
@@ -13,6 +13,8 @@ import type { TripPreference } from "@/domain/plan/trip-preference";
 import { createMoonshotChatModel } from "@/platform/llm/moonshot-chat-model";
 import { InMemoryPlanRunRepository } from "@/platform/persistence/in-memory/in-memory-plan-run-repository";
 import type { TrainSearch } from "@/platform/rail/rail-12306";
+import type { TripFactsAnswer } from "@/domain/plan/trip-facts";
+import type { TripStatePatch } from "@/domain/trip-state/trip-state";
 
 import { createPlanExecuteWorkflow } from "./plan-execute";
 import { createPlanGenerationWorkflow, type PlanGenerationDependencies } from "./plan-generation";
@@ -37,7 +39,8 @@ function datesBetween(from: string, to: string): string[] {
   return dates;
 }
 
-function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits, plannerMode: PlannerMode = "workflow", clock?: () => Date) {
+function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?: number, limits?: PlanRunLimits, plannerMode: PlannerMode = "workflow", clock?: () => Date,
+  extra: Partial<PlanRunServiceDependencies> = {}) {
   const repository = new InMemoryPlanRunRepository();
   const preferences: TripPreference[] = [];
   const lookups: string[] = [];
@@ -127,6 +130,7 @@ function setup(overrides: Partial<PlanGenerationDependencies> = {}, timeLimitMs?
     timeLimitMs,
     now: clock ?? (() => new Date("2026-11-19T08:00:00.000Z")),
     ...(limits ? { limits } : {}),
+    ...extra,
   });
   return { repository, service, lookups, preferences };
 }
@@ -305,6 +309,67 @@ test("pauses on the Plan Agent's question, saves the answer as a preference, and
   assert.match(routeSystems[1], /question is always null/u);
   assert.ok(repository.versions[0].preferences.some(({ label }) => label === "山水"));
   assert.equal(repository.runs.get(started.runId)?.status, "succeeded");
+});
+
+test("a trip's first run invites the facts it lacks; those filled in reach the journey, the run and the plan (1.2248)", async () => {
+  const { repository, service } = setup({}, undefined, undefined, "workflow", undefined, { inviteTripFacts: true });
+  const started = begun(await service.start(tripId, trip));
+  const before = await followToEnd(service, repository, started.runId);
+  const waiting = before.at(-1)?.event;
+  assert.equal(waiting?.type, "run.waiting");
+  if (waiting?.type !== "run.waiting") return;
+  // Only what the trip lacks, before anything is researched or spent.
+  assert.equal(waiting.question.step, "trip-facts");
+  assert.deepEqual(waiting.question.facts, ["dates", "origin", "transport"]);
+  assert.ok(!before.some(({ event }) => event.type === "scope.ready" || event.type === "city.researched"));
+  assert.equal(repository.runs.get(started.runId)?.status, "suspended");
+
+  const written: TripStatePatch[] = [];
+  const context = { updateTripState: async (patch: TripStatePatch) => {
+    written.push(patch);
+    return { ...trip.tripState, ...patch };
+  } };
+  const answer = (facts: TripFactsAnswer) => service.answer(tripId, started.runId, { questionId: waiting.question.id, facts }, context);
+  // An option, dates before the plan was opened, or a fact not asked: refused, and the run still waits.
+  assert.equal(await service.answer(tripId, started.runId, { questionId: waiting.question.id, choice: "好" }), "wrong_question");
+  assert.equal(await answer({ dates: { startDate: "2026-11-01", endDate: null } }), "invalid_answer");
+  assert.equal(written.length, 0);
+
+  assert.equal(await answer({ dates: { startDate: "2026-12-01", endDate: null }, transport: "auto" }), "resumed");
+  assert.equal(await answer({ transport: "auto" }), "not_waiting");
+  assert.deepEqual(written, [{
+    startDate: { state: "known", value: "2026-12-01", source: "user" },
+    transportPreference: { state: "known", value: "flexible", source: "user" },
+  }]);
+  const after = await followToEnd(service, repository, started.runId, before.at(-1)?.seq);
+  const answered = after.find(({ event }) => event.type === "question.answered")?.event;
+  assert.deepEqual(answered?.type === "question.answered" && answered.facts, ["dates", "transport"]);
+  const finished = after.at(-1)?.event;
+  assert.equal(finished?.type === "run.finished" && finished.status, "succeeded");
+  // The run now holds the handoff the page will ask with, and the saved plan has the dates.
+  const run = repository.runs.get(started.runId);
+  assert.equal(run?.handoff.tripState.startDate.state === "known" && run.handoff.tripState.startDate.value, "2026-12-01");
+  assert.equal(run && run.handoffKey, run && handoffKey(run.handoff));
+  assert.equal(repository.versions[0].tripState.startDate.state, "known");
+  assert.equal(repository.versions[0].plan.draft.days[0].date, "2026-12-01");
+});
+
+test("leaving the trip facts goes on as before, and a later run of the trip is not asked again (1.2248)", async () => {
+  const { repository, service } = setup({}, undefined, undefined, "workflow", undefined, { inviteTripFacts: true });
+  const started = begun(await service.start(tripId, trip));
+  const before = await followToEnd(service, repository, started.runId);
+  const waiting = before.at(-1)?.event;
+  if (waiting?.type !== "run.waiting") return assert.fail("The run did not ask.");
+  assert.equal(await service.answer(tripId, started.runId, { questionId: waiting.question.id, choice: null }), "resumed");
+  const after = await followToEnd(service, repository, started.runId, before.at(-1)?.seq);
+  const finished = after.at(-1)?.event;
+  assert.equal(finished?.type === "run.finished" && finished.status, "succeeded");
+  assert.equal(repository.runs.get(started.runId)?.handoff.tripState.startDate.state, "missing");
+  // The trip has a run now: a new handoff for it starts without the invitation.
+  const changed = handoff(["丽江市"], fiveDays);
+  const second = begun(await service.start(tripId, changed));
+  const events = await followToEnd(service, repository, second.runId);
+  assert.ok(!events.some(({ event }) => event.type === "run.waiting"));
 });
 
 test("a single city, or a resumed route, is never asked about", async () => {

@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gt, gte, inArray, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { readyPlanSchema } from "@/domain/plan/plan-draft-response";
-import { planHandoffSchema } from "@/domain/plan/plan-handoff";
+import { planHandoffSchema, type PlanHandoff } from "@/domain/plan/plan-handoff";
 import { planProgressEventSchema, planRunErrorCodes, type PlanProgressEnvelope } from "@/domain/plan/plan-progress";
 import type { PlanRun, PlanRunFinish, PlanVersion } from "@/domain/plan/plan-run";
 import { planPreferenceSchema } from "@/domain/plan/trip-preference";
@@ -18,7 +18,7 @@ type PlanVersionRow = typeof planVersions.$inferSelect;
 type PostgresPlanRunOperation =
   | "createRun" | "moveRun" | "finishRun" | "findRun" | "findLatestRun" | "countRunsStartedSince" | "countOwnerRunsStartedSince"
   | "appendEvent" | "listEvents"
-  | "createVersion" | "findVersionByRun" | "findLatestVersion" | "fillPlanFacts";
+  | "createVersion" | "findVersionByRun" | "findLatestVersion" | "fillPlanFacts" | "updateRunHandoff";
 
 export class PostgresPlanRunRepositoryError extends Error {
   readonly operation: PostgresPlanRunOperation;
@@ -229,6 +229,18 @@ export class PostgresPlanRunRepository implements PlanRunRepository {
       return runs.length > 0;
     } catch (error) {
       throw new PostgresPlanRunRepositoryError("fillPlanFacts", filled.versionId, error);
+    }
+  }
+
+  async updateRunHandoff(runId: string, handoff: PlanHandoff, handoffKey: string): Promise<boolean> {
+    try {
+      const runs = await this.database.update(planRuns)
+        .set({ handoff, handoffKey })
+        .where(eq(planRuns.id, runId))
+        .returning({ id: planRuns.id });
+      return runs.length > 0;
+    } catch (error) {
+      throw new PostgresPlanRunRepositoryError("updateRunHandoff", runId, error);
     }
   }
 }

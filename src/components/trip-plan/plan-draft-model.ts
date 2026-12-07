@@ -1,5 +1,5 @@
 import { daySlots, type DaySlot, type PlanDay, type PlanStop, type SpotFact } from "@/domain/plan/plan-draft";
-import type { PlanHandoff } from "@/domain/plan/plan-handoff";
+import { type PlanHandoff, planHandoffSchema } from "@/domain/plan/plan-handoff";
 import { planProgressEnvelopeSchema, type PlanProgressEnvelope, type PlanRunErrorCode } from "@/domain/plan/plan-progress";
 import {
   latestPlanResponseSchema,
@@ -76,7 +76,7 @@ export async function answerPlanQuestion(
   answer: PlanAnswer,
   signal: AbortSignal,
   fetcher: Fetcher = fetch,
-): Promise<void> {
+): Promise<PlanHandoff | null> {
   const response = await fetcher(`${tripPath(tripId)}/plan-runs/${encodeURIComponent(runId)}/answer`, {
     method: "POST",
     cache: "no-store",
@@ -85,6 +85,10 @@ export async function answerPlanQuestion(
     signal,
   });
   if (!response.ok) throw new PlanDraftRequestError("failed");
+  // Trip facts filled in (1.2248) changed the journey: the run's new handoff comes back for the tab to keep.
+  const body = (await response.json().catch(() => null)) as { handoff?: unknown } | null;
+  const handoff = planHandoffSchema.safeParse(body?.handoff);
+  return handoff.success ? handoff.data : null;
 }
 
 /** One Server-Sent Event's data, or null when it is not a progress event of this run. */
