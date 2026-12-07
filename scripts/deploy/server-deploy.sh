@@ -55,6 +55,33 @@ answers() {
 
 cd "$app"
 if [ ! -d .next ] && [ -d .next-prev ]; then mv .next-prev .next; fi
+
+# Check everything we will touch is ours before the site goes down: a file left
+# by a manual deploy as root once stopped this script halfway (2026-12-07).
+for path in . .next .next-prev next.config.ts next.config.ts.prev REVISION REVISION.prev public; do
+  if [ -e "$path" ] && [ ! -w "$path" ]; then
+    echo "not writable by $(id -un): $app/$path (run: chown -R meri:meri $app)" >&2
+    exit 5
+  fi
+done
+if [ -d public ] && find public ! -user "$(id -un)" -print -quit | grep -q .; then
+  echo "public/ holds files meri does not own (run: chown -R meri:meri $app)" >&2
+  exit 5
+fi
+
+# From here on the site is down until the end. Any failure puts the previous
+# build back and starts it again.
+put_back() {
+  echo "putting the previous build back" >&2
+  sudo -n /usr/bin/systemctl stop "$service" || true
+  if [ -d .next-prev ]; then rm -rf .next && mv .next-prev .next; fi
+  if [ -f next.config.ts.prev ]; then cp next.config.ts.prev next.config.ts; fi
+  if [ -f REVISION.prev ]; then cp REVISION.prev REVISION; fi
+  sudo -n /usr/bin/systemctl start "$service" || true
+  if answers; then echo "previous build is back: $(cat REVISION)" >&2; else echo "previous build does not answer either" >&2; fi
+}
+trap 'status=$?; trap - EXIT; if [ "$status" -ne 0 ]; then put_back; fi; exit "$status"' EXIT
+
 sudo -n /usr/bin/systemctl stop "$service"
 if [ -d .next ]; then rm -rf .next-prev && mv .next .next-prev; fi
 cp next.config.ts next.config.ts.prev
@@ -71,12 +98,5 @@ if answers; then
   exit 0
 fi
 
-echo "new build did not answer; putting the previous one back" >&2
-sudo -n /usr/bin/systemctl stop "$service"
-if [ ! -d .next-prev ]; then echo "no previous build to put back (first deploy)" >&2; exit 4; fi
-rm -rf .next && mv .next-prev .next
-cp next.config.ts.prev next.config.ts
-[ -f REVISION.prev ] && cp REVISION.prev REVISION
-sudo -n /usr/bin/systemctl start "$service"
-answers && echo "previous build is back: $(cat REVISION)" >&2
+echo "new build did not answer" >&2
 exit 4
