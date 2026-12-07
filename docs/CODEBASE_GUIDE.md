@@ -1035,8 +1035,8 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [public/companion/workspace-red-panda/cookie.webm](../public/companion/workspace-red-panda/cookie.webm) | 展示资源 | 工作区小熊猫，坐下吃一块饼干并起身。 |
 | [public/companion/home-v2-companion.png](../public/companion/home-v2-companion.png) | 展示资源 | 聊天头像和 Workspace Companion 使用的角色图。 |
 | [public/companion/red-panda/front.webp](../public/companion/red-panda/front.webp) | 展示资源 | 中立朝向静态降级图，与最终二维网格中心格一致。 |
-| [public/companion/red-panda/look.json](../public/companion/red-panda/look.json) | 展示资源 | 17×17 姿态图集的编译清单、240px 单元和眼部锚点。 |
-| [public/companion/red-panda/look.webp](../public/companion/red-panda/look.webp) | 展示资源 | 289 格透明小熊猫转头图集，4080×4080，119 原生格与170离线补帧格；1.2241 起 webp q75、透明通道 q60（7.1 MB → 2.7 MB）。 |
+| [public/companion/red-panda/look.json](../public/companion/red-panda/look.json) | 展示资源 | 13×13 姿态图集的编译清单（1.2246 起从 17×17 隔列抽取，`sourceColumns` 记下取了原图哪几列/行）、240px 单元和眼部锚点。 |
+| [public/companion/red-panda/look.webp](../public/companion/red-panda/look.webp) | 展示资源 | 169 格透明小熊猫转头图集，3120×3120；1.2241 起 webp q75、透明通道 q60（7.1 MB → 2.7 MB），1.2246 从 17×17 抽成 13×13（2.7 MB → 1.5 MB，merlin 本地试过 9×9 太跳、13×13 顺）。 |
 
 ### 6.17 设计和素材制作
 
