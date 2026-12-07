@@ -1,0 +1,129 @@
+# Build Meri on GitHub's runner and install it on the server.
+# Every push to main deploys; docs-only pushes are skipped. Run it by hand from
+# the Actions tab too ("Run workflow"), e.g. after running migrations yourself.
+#
+# Repository secrets: DEPLOY_HOST (server IP), DEPLOY_SSH_KEY (private deploy
+# key), DEPLOY_KNOWN_HOSTS (the server's host key line). Repository variable:
+# ASSET_ORIGIN (CDN origin, e.g. https://static.geniussrecs.com; empty = no CDN).
+# The key may only run scripts/deploy/server-deploy.sh on the server.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      server_ready:
+        description: "Dependencies installed / migrations run on the server already"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - name: Check the deploy settings
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::error::DEPLOY_HOST is not set; add the deploy secrets first."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint, types, tests
+        run: |
+          npm run lint
+          npx tsc --noEmit -p .
+          npm test
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host meri
+            HostName $DEPLOY_HOST
+            User meri
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 30
+            ServerAliveInterval 15
+          EOF
+
+      - name: Compare with what the server runs
+        id: compare
+        env:
+          SERVER_READY: ${{ inputs.server_ready }}
+        run: |
+          live=$(ssh meri revision | tr -d '[:space:]')
+          echo "server runs: $live"
+          : > public-files.txt
+          if git cat-file -e "$live^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=AM "$live" HEAD -- public > public-files.txt
+            risky=$(git diff --name-only "$live" HEAD -- package.json package-lock.json drizzle)
+          else
+            echo "server revision not in history; shipping all of public/"
+            git ls-files public > public-files.txt
+            risky="(unknown server revision)"
+          fi
+          echo "public files to ship: $(wc -l < public-files.txt)"
+          if [ -n "$risky" ] && [ "$SERVER_READY" != "true" ]; then
+            echo "::error::Changed since the server's version: $risky. Install dependencies / run migrations on the server by hand, then run this workflow from the Actions tab with 'server_ready' ticked."
+            exit 1
+          fi
+
+      - name: Build
+        env:
+          DATABASE_URL: postgresql://meri:build-only@localhost:5432/meri
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_ASSET_ORIGIN: ${{ vars.ASSET_ORIGIN }}
+        run: |
+          git rev-parse --short HEAD > REVISION
+          npx next build
+          for f in .next/required-server-files.json .next/required-server-files.js; do
+            [ -f "$f" ] && sed -i "s#$GITHUB_WORKSPACE#/home/meri/meri#g" "$f"
+          done
+          if grep -rl "$GITHUB_WORKSPACE" .next --include='*.json' | grep -v '^.next/cache/'; then
+            echo "::error::runner paths left in the build"
+            exit 1
+          fi
+
+      - name: Pack
+        run: |
+          printf '%s\n' .next REVISION next.config.ts > pack-list.txt
+          cat public-files.txt >> pack-list.txt
+          tar --exclude .next/cache -czf package.tar.gz -T pack-list.txt
+          ls -lh package.tar.gz
+
+      - name: Install on the server
+        run: ssh meri deploy < package.tar.gz

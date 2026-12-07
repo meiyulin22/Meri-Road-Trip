@@ -159,6 +159,46 @@ catalog) ships with the code.
 - `altcha-lib` is a server dependency: after deploying a build that adds it, run `npm ci --omit=dev` (or install
   that one package) on the server before restarting.
 
+### Automatic deploy (GitHub Actions)
+
+Every push to `main` deploys, except pushes that only touch `docs/` or Markdown files.
+[.github/workflows/deploy.yml](../.github/workflows/deploy.yml) runs on GitHub's runner; the server only
+receives a package. Nothing is built on the server (a 2 GB box hangs on `next build`).
+
+1. Install, then lint, type check and tests. A failure stops here and the site is untouched.
+2. SSH to the server and ask which commit it runs (`revision`, read from `REVISION`). Compare that commit
+   with this one: changed `public/` files go into the package. If `package.json`, `package-lock.json` or
+   `drizzle/` changed, stop: install dependencies or run migrations on the server by hand, then run the
+   workflow from the Actions tab with `server_ready` ticked. An unknown server commit ships all of `public/`
+   and also needs `server_ready`.
+3. Build with a dummy `DATABASE_URL` and `NEXT_PUBLIC_ASSET_ORIGIN` from the `ASSET_ORIGIN` variable,
+   rewrite runner paths in `.next/required-server-files.*` to `/home/meri/meri`, and pack `.next` (without
+   `.next/cache`), `REVISION`, `next.config.ts` and the changed public files.
+4. `ssh meri deploy < package.tar.gz`. On the server,
+   [scripts/deploy/server-deploy.sh](../scripts/deploy/server-deploy.sh) unpacks into a staging folder,
+   refuses a package with other paths, stops the service, keeps the old build as `.next-prev`, swaps,
+   starts, and waits up to 90 s for the home page. If it never answers, it puts the old build back.
+
+One-time setup:
+
+- **Deploy key** (made anywhere, e.g. `ssh-keygen -t ed25519 -f meri-deploy -N "" -C meri-deploy-github`).
+  Its public key goes into `/home/meri/.ssh/authorized_keys` as
+  `command="/usr/local/bin/meri-deploy",restrict <public key>`: this key can only run the deploy script
+  (no shell, no forwarding). Its private key goes into GitHub only; delete the local copy afterwards.
+- **Server, as root:** install the script root-owned
+  (`install -o root -g root -m 755 server-deploy.sh /usr/local/bin/meri-deploy`) and let `meri` stop and
+  start only its service: `/etc/sudoers.d/meri-deploy` with
+  `meri ALL=(root) NOPASSWD: /usr/bin/systemctl stop meri, /usr/bin/systemctl start meri`
+  (`chmod 440`, check with `visudo -cf`).
+- **GitHub → Settings → Secrets and variables → Actions.** Secrets: `DEPLOY_HOST` (server IP),
+  `DEPLOY_SSH_KEY` (private deploy key), `DEPLOY_KNOWN_HOSTS` (the server's host key, so the runner refuses a
+  server pretending to be ours: `echo "<IP> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"` on the
+  server). Variable: `ASSET_ORIGIN` (`https://static.<domain>`, empty without a CDN).
+- **Security group:** port 22 open to `0.0.0.0/0` (GitHub's runners have no fixed addresses); keep SSH to
+  keys only.
+
+Manual deploys still work the same way; the workflow reads whatever `REVISION` the server has.
+
 ## 6. Code changes still needed before launch (not your scope unless merlin assigns them)
 
 - `src/platform/persistence/database/db.ts` uses node-postgres only for `localhost`/`127.0.0.1`; any other host

@@ -176,6 +176,7 @@ LLM 解释自然语言并提出受限 JSON；应用校验、决定是否执行�
 | 文件地址 | 层/类别 | 做什么 |
 | --- | --- | --- |
 | [.env.example](../.env.example) | 工程配置 | 服务端环境变量模板，提供数据库、Kimi、天地图、Bocha、时区和日志配置示例；末尾一组是 Generate plan 提供方试验的变量名（高德 JS 地图、和风天气、RollingGo、途牛、TypeSafe、AnySearch、天地图、阿里云百炼、华为位置服务），目前只有验证脚本读取；不放真实密钥。 |
+| [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) | 部署 | 推到 main 自动部署（只改文档的跳过）：在 GitHub 的机器上 lint、类型检查、测试，问服务器现在的版本并对比，依赖或迁移变了就停下等手动处理，带 CDN 地址编译、改路径、打包，SSH 交给服务器的部署脚本。 |
 | [.gitignore](../.gitignore) | 工程配置 | 忽略依赖、构建结果、环境密钥、日志和 TypeScript 生成文件。 |
 | [AGENTS.md](../AGENTS.md) | 文档/开发约定 | 所有 AI 的共同入口：必读文档（Agent 工作另读 `src/agents/README.md`）、Git 修改保护、当前业务边界及 Next.js 本地指南要求。 |
 | [.claude/launch.json](../.claude/launch.json) | 开发工具配置 | Claude 浏览器预览面板启动 `npm run dev`（端口 3000）的配置，不影响应用运行。 |
@@ -797,6 +798,7 @@ Generate plan 背后的计划页先用示例数据做出完整页面（设计决
 | [src/platform/place-photos/catalog-entry-photos.test.ts](../src/platform/place-photos/catalog-entry-photos.test.ts) | 测试（对应模块边界） | 清单条目转照片、缺署名或指错文件被拒、保存的清单全部通过且图片文件都在 `public/`。 |
 | [src/platform/place-photos/catalog-entry-photos.json](../src/platform/place-photos/catalog-entry-photos.json) | 数据/照片清单 | `scripts/fetch-catalog-photos.ts` 写的清单，按目录 id：文件、尺寸、Commons 标题、作者、许可证和链接、来源页、Wikidata 条目、抓取时间；331 条（景点 322、菜 9）。 |
 | [public/photos/catalog/](../public/photos/catalog) | 静态资源 | 目录景点（320px）和菜（200px）的 AVIF 小图，331 个，文件名是目录 id；每张的作者和许可证在上面的清单里，这里不逐个列出。 |
+| [scripts/deploy/server-deploy.sh](../scripts/deploy/server-deploy.sh) | 部署 | 服务器上的部署脚本（装在 `/usr/local/bin/meri-deploy`，部署钥匙只能运行它）：`revision` 报当前版本；`deploy` 收包到临时目录、只许 `.next`、`REVISION`、`next.config.ts`、`public`，停服务、旧版留作 `.next-prev`、换上、启动，90 秒内首页打不开就换回旧版。 |
 | [scripts/fetch-catalog-photos.ts](../scripts/fetch-catalog-photos.ts) | 维护工具 | B1 抓图（codex 写）：读本机 catalog_entries 的景点和菜，Wikidata 找对应条目的 P18 图（景点按 P131 落在对的州/市，菜要中文名完全相同且是食物、不是别国的），过许可证和作者规则，sharp 转 AVIF，写清单、拒绝记录（`.cache/`）和看图审核页；节流、可续跑，`--reject-review` 剔除看图不合格的。 |
 | [scripts/fetch-catalog-photos-pick.ts](../scripts/fetch-catalog-photos-pick.ts) | 维护工具 | 抓图的纯逻辑：SPARQL 查询、候选排序、按许可证/作者/尺寸挑一张、清单条目和安全文件名。 |
 | [scripts/fetch-catalog-photos-pick.test.ts](../scripts/fetch-catalog-photos-pick.test.ts) | 测试 | 景点和菜的查询、候选过滤、按顺序跳过不合格的、署名和 id 校验。 |
